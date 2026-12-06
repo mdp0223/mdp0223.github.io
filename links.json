@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-06T01:15:00.000Z",
+  "links": [
+    {
+      "id": "vivido-webxr-games",
+      "title": "WebXR Games (Vivido Design)",
+      "url": "https://vivido-design.itch.io/webxr-games",
+      "category": "itch",
+      "icon": "🕹️",
+      "description": "Colección de juegos WebXR en itch.io listos para jugar directo desde el navegador del Quest."
+    },
+    {
+      "id": "vivido-dodgevr",
+      "title": "DodgeVR (Vivido Design)",
+      "url": "https://vivido-design.itch.io/dodgevr",
+      "category": "game",
+      "icon": "⚡",
+      "description": "Juego WebXR arcade de esquive en realidad virtual publicado en itch.io."
+    },
+    {
+      "id": "itch-quest-vr",
+      "title": "Itch.io — Oculus Quest + VR",
+      "url": "https://itch.io/games/tag-oculus-quest/tag-virtual-reality",
+      "category": "itch",
+      "icon": "🏷️",
+      "description": "Catálogo de juegos indie etiquetados para Oculus Quest y realidad virtual en itch.io."
+    },
+    {
+      "id": "itch-my-collections",
+      "title": "Itch.io — Mis colecciones",
+      "url": "https://itch.io/my-collections",
+      "category": "itch",
+      "icon": "📚",
+      "description": "Acceso directo a tus colecciones guardadas en itch.io."
+    },
+    {
+      "id": "itch-webxr",
+      "title": "Itch.io — Tag WebXR",
+      "url": "https://itch.io/games/tag-webxr",
+      "category": "itch",
+      "icon": "🌐",
+      "description": "Juegos y experimentos WebXR jugables en navegador sin instalar APK."
+    },
+    {
+      "id": "heyvr",
+      "title": "heyVR.io",
+      "url": "https://heyvr.io/",
+      "category": "portal",
+      "icon": "🚀",
+      "description": "Portal arcade dedicado a juegos WebXR gratuitos para Quest, Pico y PC VR sin descargas."
+    },
+    {
+      "id": "vrsites",
+      "title": "VR Sites (Directorio WebXR)",
+      "url": "https://vrsites.com/",
+      "category": "portal",
+      "icon": "🧭",
+      "description": "Directorio curado de juegos, demos y experiencias WebXR para abrir directo en Quest."
+    },
+    {
+      "id": "nxtwebxr",
+      "title": "NXT WebXR",
+      "url": "https://nxtwebxr.com/",
+      "category": "portal",
+      "icon": "✨",
+      "description": "Catálogo moderno con filtros por género para descubrir juegos WebXR."
+    },
+    {
+      "id": "sidequest-webxr",
+      "title": "SideQuest — WebXR & Indie",
+      "url": "https://sidequestvr.com/apps/webxr",
+      "category": "store",
+      "icon": "📦",
+      "description": "Sección WebXR del mayor directorio indie para Meta Quest (además de apps sideload)."
+    },
+    {
+      "id": "viverse",
+      "title": "VIVERSE (HTC)",
+      "url": "https://www.viverse.com/",
+      "category": "portal",
+      "icon": "🌌",
+      "description": "Mundos inmersivos, experiencias narrativas y juegos 3D/WebXR en navegador."
+    },
+    {
+      "id": "xrguide",
+      "title": "XRGuide",
+      "url": "https://xrguide.app/",
+      "category": "portal",
+      "icon": "🗺️",
+      "description": "Guía curada de experiencias WebXR, arte espacial y aplicaciones inmersivas."
+    },
+    {
+      "id": "moonrider",
+      "title": "Moon Rider",
+      "url": "https://moonrider.xyz/",
+      "category": "game",
+      "icon": "🎵",
+      "description": "Clásico juego rítmico WebXR estilo Beat Saber con cientos de canciones en el navegador."
+    },
+    {
+      "id": "brushworkvr",
+      "title": "Brushwork VR",
+      "url": "https://brushworkvr.com/",
+      "category": "game",
+      "icon": "🎨",
+      "description": "Simulador gratuito de pintura en realidad virtual directo en WebXR."
+    },
+    {
+      "id": "js13kgames-webxr",
+      "title": "js13kGames — WebXR",
+      "url": "https://js13kgames.com/webxr",
+      "category": "portal",
+      "icon": "🧩",
+      "description": "Juegos WebXR minimalistas de hasta 13 KB hechos para la competencia anual js13kGames."
+    }
+  ]
+}
