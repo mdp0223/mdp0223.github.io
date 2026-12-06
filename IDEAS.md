@@ -1,6 +1,6 @@
 # 🧠 Hub General & Ideas VR/MR (Meta Quest 3)
 
-Este repositorio (`faamdq95.github.io`) funciona como **lanzador principal** y **espacio general** para planificar nuevas ideas y prototipos WebXR.
+Este repositorio (`mdp0223.github.io`) funciona como **lanzador principal** y **espacio general** para planificar nuevas ideas y prototipos WebXR.
 
 ## 🚀 Proyectos activos (en desarrollo)
 - **🚦 La Lleca** (`la-lleca`) — Autos en la calle desde tu ventana/balcón (MR + VR + futura detección de autos reales).
@@ -9,6 +9,8 @@ Este repositorio (`faamdq95.github.io`) funciona como **lanzador principal** y *
 - **🌙 El inconsciente** (`sueno`) — Cuatro sueños interactivos en VR.
 
 ## 💡 Próximas ideas
+- **🎪 Minijuegos estilo Kermés / Feria («Sacoa»):**
+  - Reutilizar la física de lanzamiento validada con los tomates para prototipar juegos de puntería (tirar latas / peluchitos / blancos derribables y embocar pelotas en un aro de básquet en VR y MR).
 - **🧱 Ordenar bloques / objetos en tu habitación (MR):**
   - Agarrar, rotar, apilar y acomodar bloques o muebles virtuales sobre el piso, escritorio y paredes reales de la pieza usando *passthrough* + detección de planos/hit-test del Quest 3.
   - Posible mecánica: rompecabezas de encastre espacial, construcción libre tipo LEGO en tu escritorio o "ordenar la pieza" con físicas.

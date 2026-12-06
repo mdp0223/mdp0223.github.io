@@ -799,7 +799,7 @@
           <span>🥽 Juegos VR</span>
           <span id="env-pill" class="env-pill" hidden>🟢 Hub Local</span>
         </h1>
-        <p class="subtitle">Abrí <code>faamdq95.github.io</code> (o escaneá el QR de abajo con el Quest 3) y elegí un juego.</p>
+        <p class="subtitle">Abrí <code>mdp0223.github.io</code> (o escaneá el QR de abajo con el Quest 3) y elegí un juego.</p>
       </div>
     </header>
 
@@ -822,7 +822,7 @@
           <span>📲 Abrir en Quest 3 con QR</span>
           <span id="qr-status" class="qr-status">Listo para escanear</span>
         </h2>
-        <code id="qr-url" class="qr-url">https://faamdq95.github.io/</code>
+        <code id="qr-url" class="qr-url">https://mdp0223.github.io/</code>
         <div class="qr-controls">
           <select id="qr-target" class="qr-select" aria-label="Elegir destino del código QR">
             <option value="">Índice completo</option>
@@ -834,11 +834,11 @@
           </select>
           <select id="qr-origin" class="qr-select" aria-label="Origen del enlace">
             <option value="auto">Automático</option>
-            <option value="https://faamdq95.github.io/">GitHub Pages</option>
+            <option value="https://mdp0223.github.io/">GitHub Pages</option>
           </select>
           <button id="btn-tunnel" class="qr-btn tunnel-on" type="button" hidden>🌐 Prender túnel Quest (HTTPS)</button>
           <button id="btn-qr-big" class="qr-btn primary" type="button">🔍 Ampliar QR</button>
-          <a id="btn-meta-quest" class="qr-btn meta" href="https://www.oculus.com/open_url/?url=https%3A%2F%2Ffaamdq95.github.io%2F" target="_blank" rel="noopener noreferrer">🥽 Enviar a Meta Quest</a>
+          <a id="btn-meta-quest" class="qr-btn meta" href="https://www.oculus.com/open_url/?url=https%3A%2F%2Fmdp0223.github.io%2F" target="_blank" rel="noopener noreferrer">🥽 Enviar a Meta Quest</a>
           <button id="btn-qr-copy" class="qr-btn" type="button">📋 Copiar</button>
         </div>
         <p class="qr-tip">Con las Quest puestas mirando el monitor: abrí el escáner QR en Ajustes rápidos / Cámara (o decí <em>"Hey Meta, open QR code scanner"</em>) y apuntá al QR.</p>
@@ -1112,7 +1112,7 @@
 
     <footer>
       <span>WebXR · Meta Quest 3</span>
-      <a href="https://github.com/faamdq95" target="_blank" rel="noopener">Repositorios en GitHub →</a>
+      <a href="https://github.com/mdp0223" target="_blank" rel="noopener">Repositorios en GitHub →</a>
     </footer>
   </main>
 
@@ -1125,7 +1125,7 @@
       <p id="qr-modal-url" class="qr-modal-url"></p>
       <p class="qr-modal-hint">Mirando el monitor en passthrough: abrí el escáner QR en Ajustes rápidos / Cámara (o la app OpenQR) y tocá Abrir enlace.</p>
       <div class="qr-controls">
-        <a id="btn-modal-meta-quest" class="qr-btn meta" href="https://www.oculus.com/open_url/?url=https%3A%2F%2Ffaamdq95.github.io%2F" target="_blank" rel="noopener noreferrer">🥽 Enviar a Meta Quest</a>
+        <a id="btn-modal-meta-quest" class="qr-btn meta" href="https://www.oculus.com/open_url/?url=https%3A%2F%2Fmdp0223.github.io%2F" target="_blank" rel="noopener noreferrer">🥽 Enviar a Meta Quest</a>
         <button type="submit" class="qr-btn primary">Cerrar</button>
       </div>
     </form>
@@ -1239,7 +1239,7 @@
         applyMapSelectionToLinks();
       }
 
-      const GH_ORIGIN = 'https://faamdq95.github.io/';
+      const GH_ORIGIN = 'https://mdp0223.github.io/';
       const META_OPEN_URL = 'https://www.oculus.com/open_url/?url=';
       let hubInfo = null;
       let pollTimer = null;
@@ -1898,7 +1898,7 @@
         }
         if (!linksStorageStatusEl) return;
         if (hubInfo?.canControl) {
-          linksStorageStatusEl.textContent = '🟢 Hub Local: los cambios se guardan directo en faamdq95.github.io/links.json.';
+          linksStorageStatusEl.textContent = '🟢 Hub Local: los cambios se guardan directo en mdp0223.github.io/links.json.';
         } else {
           const extra = customCount ? ` · ${customCount} agregado${customCount === 1 ? '' : 's'} en este navegador` : '';
           linksStorageStatusEl.textContent = `☁️ Modo web (GitHub Pages / Quest): los nuevos links se guardan en este navegador${extra}. Podés exportarlos a links.json.`;
