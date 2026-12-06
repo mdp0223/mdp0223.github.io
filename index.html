@@ -411,8 +411,15 @@
       font-size: 14px;
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px 16px;
+    }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
     }
     footer a {
       color: var(--accent);
@@ -1139,7 +1146,11 @@
 
     <footer>
       <span>WebXR · Meta Quest 3</span>
-      <a href="https://github.com/mdp0223" target="_blank" rel="noopener">Repositorios en GitHub →</a>
+      <nav class="footer-links" aria-label="Repositorios y backups">
+        <a href="https://github.com/mdp0223" target="_blank" rel="noopener noreferrer">Repositorios en GitHub</a>
+        <a href="https://github.com/faamdq95/mdp0223-backups/releases" target="_blank" rel="noopener noreferrer">💾 Backup GitHub</a>
+        <a href="https://drive.google.com/drive/folders/1ktfm_uxjyX07loCss0_YUCbCRSnwFkhL" target="_blank" rel="noopener noreferrer">☁️ Backup Google Drive</a>
+      </nav>
     </footer>
   </main>
 
