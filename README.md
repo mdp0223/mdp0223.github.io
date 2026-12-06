@@ -13,3 +13,4 @@ Menú lanzador para probar los juegos WebXR directamente en el navegador del **M
 - **[¡Fuera palomas!](https://github.com/mdp0223/palomas)** → https://mdp0223.github.io/palomas/
 - **[¡Arrancalo!](https://github.com/mdp0223/arrancalo)** → https://mdp0223.github.io/arrancalo/
 - **[Sospechoso de Siempre](https://github.com/mdp0223/sospechoso)** → https://mdp0223.github.io/sospechoso/
+- **Guerra de Tomates** (carpeta `tomates/` de este repo) → https://mdp0223.github.io/tomates/

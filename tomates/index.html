@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Guerra de Tomates VR</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#9fd6f5;font-family:system-ui,Segoe UI,Roboto,sans-serif}
+  #ui{position:fixed;left:0;right:0;bottom:22px;display:flex;flex-direction:column;align-items:center;gap:10px;z-index:10;pointer-events:none}
+  #ui > *{pointer-events:auto}
+  #vrBtn{font-size:22px;padding:14px 30px;border-radius:14px;border:0;background:#e0322a;color:#fff;font-weight:800;cursor:pointer;box-shadow:0 5px 0 #8f1712}
+  #vrBtn:disabled{background:#6b6b6b;box-shadow:none;cursor:default}
+  #help{background:rgba(0,0,0,.55);color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;text-align:center;max-width:92vw;line-height:1.4}
+  #cross{position:fixed;left:50%;top:50%;width:12px;height:12px;margin:-8px 0 0 -8px;border:2px solid #fff;border-radius:50%;pointer-events:none;z-index:5;mix-blend-mode:difference}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="cross"></div>
+<div id="ui">
+  <button id="vrBtn" disabled>Buscando VR…</button>
+  <div id="help">En la PC: mové el mouse para apuntar · <b>clic</b> tira un tomate · <b>F</b> o <b>clic derecho</b> batea · <b>Espacio</b> empieza</div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+
+// ================== AJUSTES ==================
+const G = 9.8;
+const TOMATO_R = 0.065;
+const GAME_TIME = 90;          // segundos por partida
+const MAX_LIVES = 5;
+const THROW_BOOST = 1.5;       // en VR los tiros se sienten flojos: se multiplica la velocidad de la mano
+const BAT_BASE = new THREE.Vector3(0, 0, -0.22);  // zona del bate que pega (espacio de la mano)
+const BAT_TIP  = new THREE.Vector3(0, 0, -0.72);
+const BAT_HIT_R = 0.09;        // radio del bate + tolerancia (generoso a propósito)
+const HEAD_HIT_R = 0.17;
+
+const V3 = THREE.Vector3;
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+// ================== RENDER / ESCENA ==================
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fd6f5);
+scene.fog = new THREE.Fog(0x9fd6f5, 45, 130);
+
+const player = new THREE.Group();
+scene.add(player);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 300);
+camera.position.set(0, 1.6, 0);
+player.add(camera);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6a8f4a, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+sun.position.set(5, 10, 4);
+scene.add(sun);
+
+const lam = (color) => new THREE.MeshLambertMaterial({ color });
+
+// ---------- Texturas dibujadas ----------
+function makeSplatTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#c4160e';
+  g.beginPath(); g.arc(64, 64, 30, 0, Math.PI * 2); g.fill();
+  for (let i = 0; i < 16; i++) {
+    const a = Math.random() * Math.PI * 2, d = rand(18, 52), r = rand(3, 13);
+    g.beginPath(); g.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, r, 0, Math.PI * 2); g.fill();
+    g.lineWidth = r * 0.9; g.strokeStyle = '#c4160e';
+    g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.cos(a) * d, 64 + Math.sin(a) * d); g.stroke();
+  }
+  g.fillStyle = '#e8392b'; g.beginPath(); g.arc(60, 60, 18, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#f3d36b';
+  for (let i = 0; i < 9; i++) { g.beginPath(); g.ellipse(64 + rand(-16, 16), 64 + rand(-16, 16), 3, 1.8, rand(0, 3), 0, Math.PI * 2); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const splatTex = [makeSplatTexture(), makeSplatTexture(), makeSplatTexture()];
+
+// ================== DECORADO ==================
+// Piso: una sola malla con la tierra pintada en la textura (evita superposiciones de mallas)
+const GROUND = 200;
+const groundTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 1024;
+  const g = c.getContext('2d');
+  g.fillStyle = '#6cbf4a'; g.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 2500; i++) { g.fillStyle = Math.random() < 0.5 ? '#63b443' : '#78c855'; g.fillRect(Math.random() * 1024, Math.random() * 1024, 3, 3); }
+  const r = 17 / GROUND * 1024;
+  const grad = g.createRadialGradient(512, 512, r * 0.9, 512, 512, r * 1.04);
+  grad.addColorStop(0, '#a8794a'); grad.addColorStop(1, 'rgba(168,121,74,0)');
+  g.fillStyle = grad; g.beginPath(); g.arc(512, 512, r * 1.05, 0, Math.PI * 2); g.fill();
+  for (let i = 0; i < 900; i++) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * r * 0.9; g.fillStyle = Math.random() < 0.5 ? '#9c6d40' : '#b58655'; g.fillRect(512 + Math.cos(a) * d, 512 + Math.sin(a) * d, 2, 2); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+})();
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(GROUND, GROUND), new THREE.MeshLambertMaterial({ map: groundTex }));
+ground.rotation.x = -Math.PI / 2; scene.add(ground);
+
+function tree(x, z, s) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 2.2 * s, 7), lam(0x7a4b26));
+  trunk.position.y = 1.1 * s; g.add(trunk);
+  const top = new THREE.Mesh(new THREE.IcosahedronGeometry(1.9 * s, 0), lam(0x3f9a3a));
+  top.position.y = 3.4 * s; g.add(top);
+  g.position.set(x, 0, z); scene.add(g);
+}
+for (let i = 0; i < 18; i++) {
+  const a = (i / 18) * Math.PI * 2 + rand(-0.12, 0.12), r = rand(26, 42);
+  tree(Math.sin(a) * r, -Math.cos(a) * r, rand(0.9, 1.5));
+}
+for (let i = 0; i < 7; i++) {
+  const cl = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+  for (let k = 0; k < 4; k++) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(rand(2.5, 4.5), 8, 6), m);
+    s.position.set(k * 3.2, rand(-0.6, 0.8), rand(-1, 1)); cl.add(s);
+  }
+  const a = rand(-1.6, 1.6);
+  cl.position.set(Math.sin(a) * 95, rand(28, 40), -Math.cos(a) * 95); cl.lookAt(0, cl.position.y, 0);
+  scene.add(cl);
+}
+function hay(x, z, ry) {
+  const h = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.2, 14), lam(0xe2c25a));
+  h.rotation.set(0, ry, Math.PI / 2); h.position.set(x, 0.6, z); scene.add(h);
+}
+hay(-3.2, 1.5, 0.3); hay(3.4, 1.2, -0.4); hay(-4.5, -2, 1.2); hay(4.6, -2.5, 1.0);
+
+// Canasta de tomates al lado del jugador (decorativa: los tomates son infinitos)
+const tomatoGeo = new THREE.SphereGeometry(TOMATO_R, 14, 10); tomatoGeo.scale(1, 0.85, 1);
+const tomatoMat = lam(0xe0261b);
+const leafGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.008, 5);
+const leafMat = lam(0x2f8a2a);
+function makeTomatoMesh() {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(tomatoGeo, tomatoMat));
+  const leaf = new THREE.Mesh(leafGeo, leafMat); leaf.position.y = TOMATO_R * 0.85; g.add(leaf);
+  return g;
+}
+{
+  const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.42, 14, 1, true), new THREE.MeshLambertMaterial({ color: 0xb07a3c, side: THREE.DoubleSide }));
+  basket.position.set(-0.85, 0.21, -0.35); scene.add(basket);
+  for (let i = 0; i < 11; i++) {
+    const t = makeTomatoMesh();
+    t.position.set(-0.85 + rand(-0.17, 0.17), 0.4 + rand(0, 0.08), -0.35 + rand(-0.17, 0.17));
+    t.rotation.set(rand(-0.4, 0.4), rand(0, 6), rand(-0.4, 0.4)); scene.add(t);
+  }
+}
+
+// ================== CARTEL (menú / fin) ==================
+const signCanvas = document.createElement('canvas'); signCanvas.width = 1024; signCanvas.height = 576;
+const signTex = new THREE.CanvasTexture(signCanvas); signTex.colorSpace = THREE.SRGBColorSpace;
+const SIGN_W = 1.7, SIGN_H = 0.96, SIGN_Z = -3, SIGN_Y = 1.55;
+const sign = new THREE.Group();
+const signBoard = new THREE.Mesh(new THREE.PlaneGeometry(SIGN_W, SIGN_H), new THREE.MeshBasicMaterial({ map: signTex }));
+sign.add(signBoard);
+const signBack = new THREE.Mesh(new THREE.BoxGeometry(SIGN_W + 0.1, SIGN_H + 0.1, 0.05), lam(0x7a4b26));
+signBack.position.z = -0.03; sign.add(signBack);
+for (const sx of [-0.65, 0.65]) {
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, SIGN_Y, 0.08), lam(0x7a4b26));
+  post.position.set(sx, -SIGN_Y / 2, -0.06); sign.add(post);
+}
+sign.position.set(0, SIGN_Y, SIGN_Z); scene.add(sign);
+
+function drawSign(mode) {
+  const g = signCanvas.getContext('2d'), W = 1024, H = 576;
+  g.fillStyle = '#fff6e0'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#c4160e'; g.lineWidth = 14; g.strokeRect(14, 14, W - 28, H - 28);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (mode === 'menu') {
+    g.fillStyle = '#c4160e'; g.font = '900 84px system-ui, sans-serif';
+    g.fillText('GUERRA DE TOMATES', W / 2, 105);
+    g.fillStyle = '#333'; g.font = '600 33px system-ui, sans-serif';
+    g.fillText('Mano izquierda: TOMATE  (gatillo = agarrar, soltar = tirar)', W / 2, 220);
+    g.fillText('Mano derecha: BATE  (devolvé los tomatazos)', W / 2, 280);
+    g.fillText('Botón A / X: cambiar tomate ↔ bate', W / 2, 340);
+    g.fillText('Esquivá con la cabeza los que no puedas batear', W / 2, 400);
+    g.fillStyle = '#c4160e'; g.font = '800 46px system-ui, sans-serif';
+    g.fillText('¡Tirale un tomate a este cartel para empezar!', W / 2, 490);
+  } else {
+    g.fillStyle = '#c4160e'; g.font = '900 72px system-ui, sans-serif';
+    g.fillText(lives <= 0 ? '¡TE LLENARON DE TOMATE!' : '¡TIEMPO!', W / 2, 110);
+    g.fillStyle = '#222'; g.font = '800 80px system-ui, sans-serif';
+    g.fillText('Puntos: ' + score, W / 2, 240);
+    g.font = '600 46px system-ui, sans-serif';
+    g.fillText('Récord: ' + best + (score > 0 && score >= best ? '  ¡NUEVO!' : ''), W / 2, 330);
+    g.fillText('Enemigos manchados: ' + hits + '   ·   Batazos: ' + batHits, W / 2, 395);
+    g.fillStyle = '#c4160e'; g.font = '800 46px system-ui, sans-serif';
+    g.fillText('Tirale un tomate al cartel para jugar otra vez', W / 2, 490);
+  }
+  signTex.needsUpdate = true;
+}
+
+// ================== HUD (marcador flotante) ==================
+const hudCanvas = document.createElement('canvas'); hudCanvas.width = 1024; hudCanvas.height = 160;
+const hudTex = new THREE.CanvasTexture(hudCanvas); hudTex.colorSpace = THREE.SRGBColorSpace;
+const hud = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.375), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true }));
+hud.position.set(0, 3.1, -5); hud.rotation.x = 0.2; scene.add(hud);
+let hudKey = '';
+function drawHUD() {
+  const key = state + '|' + score + '|' + lives + '|' + Math.ceil(timeLeft) + '|' + best;
+  if (key === hudKey) return; hudKey = key;
+  const g = hudCanvas.getContext('2d'), W = 1024, H = 160;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = 'rgba(30,20,10,0.72)'; g.beginPath(); g.roundRect(4, 4, W - 8, H - 8, 36); g.fill();
+  g.textBaseline = 'middle'; g.font = '800 70px system-ui, sans-serif';
+  if (state === 'playing') {
+    g.textAlign = 'left'; g.fillStyle = '#ffd34d'; g.fillText(String(score), 40, H / 2);
+    g.textAlign = 'center'; g.fillStyle = '#ff4a3d';
+    g.fillText('♥'.repeat(lives) + '♡'.repeat(MAX_LIVES - lives), W / 2 + 20, H / 2);
+    g.textAlign = 'right'; g.fillStyle = timeLeft < 10 ? '#ff7b6b' : '#ffffff';
+    g.fillText(Math.ceil(timeLeft) + 's', W - 40, H / 2);
+  } else {
+    g.textAlign = 'center'; g.fillStyle = '#ffd34d'; g.fillText('Récord: ' + best, W / 2, H / 2);
+  }
+  hudTex.needsUpdate = true;
+}
+
+// ================== TEXTOS FLOTANTES ==================
+const popups = [];
+for (let i = 0; i < 8; i++) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sp.scale.set(1.6, 0.4, 1); sp.visible = false; sp.renderOrder = 10; scene.add(sp);
+  popups.push({ sp, c, tex, life: 0 });
+}
+let popIdx = 0;
+function popup(text, pos, color = '#ffd34d') {
+  const p = popups[popIdx++ % popups.length];
+  const g = p.c.getContext('2d'); g.clearRect(0, 0, 512, 128);
+  g.font = '900 72px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 12; g.strokeStyle = '#2a1206'; g.strokeText(text, 256, 64);
+  g.fillStyle = color; g.fillText(text, 256, 64);
+  p.tex.needsUpdate = true; p.sp.position.copy(pos); p.sp.visible = true; p.life = 1.1;
+  const d = pos.distanceTo(headPos); p.sp.scale.set(0.16 * d + 0.4, (0.16 * d + 0.4) / 4, 1);
+}
+
+// ================== MANCHAS Y JUGO ==================
+const decals = [];
+for (let i = 0; i < 60; i++) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
+    map: splatTex[i % 3], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); decals.push(m);
+}
+let decalIdx = 0;
+function groundSplat(x, z, size) {
+  const m = decals[decalIdx++ % decals.length];
+  m.position.set(x, 0.006 + (decalIdx % 60) * 0.0002, z);
+  m.rotation.z = rand(0, 6.28); m.scale.setScalar(size); m.visible = true;
+}
+
+const JUICE = 160;
+const juice = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.022, 0), lam(0xd81e12), JUICE);
+juice.frustumCulled = false; scene.add(juice);
+const jPos = [], jVel = [], jLife = new Float32Array(JUICE);
+for (let i = 0; i < JUICE; i++) { jPos.push(new V3()); jVel.push(new V3()); }
+let jIdx = 0;
+const dummy = new THREE.Object3D();
+function burst(pos, n = 14, power = 2.5) {
+  for (let k = 0; k < n; k++) {
+    const i = jIdx++ % JUICE;
+    jPos[i].copy(pos);
+    jVel[i].set(rand(-1, 1), rand(0.3, 1.4), rand(-1, 1)).multiplyScalar(power);
+    jLife[i] = rand(0.4, 0.8);
+  }
+}
+function updateJuice(dt) {
+  for (let i = 0; i < JUICE; i++) {
+    if (jLife[i] > 0) {
+      jLife[i] -= dt; jVel[i].y -= G * dt; jPos[i].addScaledVector(jVel[i], dt);
+      if (jPos[i].y < 0.01) { jPos[i].y = 0.01; jVel[i].set(0, 0, 0); }
+      dummy.position.copy(jPos[i]); dummy.scale.setScalar(clamp(jLife[i] * 2, 0, 1));
+    } else dummy.scale.setScalar(0);
+    dummy.updateMatrix(); juice.setMatrixAt(i, dummy.matrix);
+  }
+  juice.instanceMatrix.needsUpdate = true;
+}
+
+// Mancha en la "cara" del jugador cuando le pegan
+const faceSplat = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({
+  map: splatTex[0], transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+faceSplat.position.set(0, 0, -0.3); faceSplat.renderOrder = 20; camera.add(faceSplat);
+let faceSplatT = 0;
+
+// ================== SONIDO (sintetizado, sin archivos) ==================
+let actx = null, noiseBuf = null, master = null;
+function initAudio() {
+  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  master = actx.createGain(); master.gain.value = 0.8; master.connect(actx.destination);
+  noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+function noise(dur, type, freq, vol, freqEnd) {
+  if (!actx) return;
+  const t = actx.currentTime, s = actx.createBufferSource(); s.buffer = noiseBuf;
+  const f = actx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t);
+  if (freqEnd) f.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
+  const g = actx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * 0.5); s.stop(t + dur);
+}
+function tone(type, f0, f1, dur, vol, delay = 0) {
+  if (!actx) return;
+  const t = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur);
+}
+const sfx = {
+  splat(v = 1) { noise(0.25, 'lowpass', 1100, 0.6 * v, 250); tone('sine', 160, 50, 0.18, 0.5 * v); },
+  crack() { noise(0.07, 'highpass', 1800, 0.9); tone('triangle', 1100, 700, 0.08, 0.5); tone('sine', 220, 120, 0.1, 0.4); },
+  whoosh(v = 0.5) { noise(0.22, 'bandpass', 500, 0.35 * v, 2200); },
+  ouch() { tone('square', 520, 180, 0.25, 0.12); },
+  hurt() { noise(0.35, 'lowpass', 900, 0.9, 150); tone('sawtooth', 200, 60, 0.35, 0.18); },
+  start() { [523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f, 0.14, 0.25, i * 0.09)); },
+  end() { [784, 659, 523, 392].forEach((f, i) => tone('triangle', f, f * 0.98, 0.2, 0.25, i * 0.13)); },
+};
+
+// ================== ESTADO DEL JUEGO ==================
+let state = 'menu';             // 'menu' | 'playing' | 'over'
+let score = 0, lives = MAX_LIVES, timeLeft = GAME_TIME, elapsed = 0, hits = 0, batHits = 0;
+let best = 0; try { best = +localStorage.getItem('tomates_best') || 0; } catch (e) {}
+let signReadyAt = 0, now = 0;
+const headPos = new V3(0, 1.6, 0);
+
+// ================== TOMATES LIBRES ==================
+const tomatoes = [];
+for (let i = 0; i < 48; i++) {
+  const obj = makeTomatoMesh(); obj.visible = false; scene.add(obj);
+  tomatoes.push({ obj, vel: new V3(), prev: new V3(), spin: new V3(), owner: 'player', batted: false, alive: false, age: 0, noBatUntil: 0, born: 0 });
+}
+function spawnTomato(pos, vel, owner, noBat = 0) {
+  let t = tomatoes.find(x => !x.alive);
+  if (!t) t = tomatoes.reduce((a, b) => (a.born < b.born ? a : b));
+  t.obj.position.copy(pos); t.prev.copy(pos); t.vel.copy(vel);
+  t.spin.set(rand(-8, 8), rand(-8, 8), rand(-8, 8));
+  t.owner = owner; t.batted = false; t.alive = true; t.age = 0; t.born = now; t.noBatUntil = now + noBat;
+  t.obj.visible = true; return t;
+}
+function killTomato(t) { t.alive = false; t.obj.visible = false; }
+
+// ================== ENEMIGOS ==================
+const crates = [];
+function makeCrate(x, z, ry) {
+  const c = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 0.6), lam(0xb5854b));
+  c.position.set(x, 0.55, z); c.rotation.y = ry; scene.add(c);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.12, 0.62), lam(0x7a4b26));
+  band.position.y = 0.3; c.add(band);
+  const band2 = band.clone(); band2.position.y = -0.3; c.add(band2);
+  c.updateMatrixWorld();
+  crates.push({ mesh: c, inv: c.matrixWorld.clone().invert(), half: new V3(0.7, 0.55, 0.3) });
+}
+const enemyColors = [0x2f6fde, 0x8a3fd1, 0xe08a1e, 0x1f9d6b, 0xd13f7a, 0x404040];
+const SPOTS = [[-56, 11], [-32, 13.5], [-11, 9.5], [12, 14], [33, 10.5], [55, 12.5]];
+const enemies = [];
+const HIDE_Y = -0.95, UP_Y = 0.15;
+SPOTS.forEach(([deg, d], i) => {
+  const a = THREE.MathUtils.degToRad(deg);
+  const sx = Math.sin(a), sz = -Math.cos(a);
+  makeCrate(sx * (d - 0.65), sz * (d - 0.65), -a);
+  const root = new THREE.Group(); root.position.set(sx * d, 0, sz * d); root.lookAt(0, 0, 0); scene.add(root);
+  const body = new THREE.Group(); body.position.y = HIDE_Y; root.add(body);
+  const shirt = lam(enemyColors[i]), skin = lam(0xf2c299), black = lam(0x1a1a1a);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.5, 4, 10), shirt); torso.position.y = 0.62; body.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 12), skin); head.position.y = 1.22; body.add(head);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), black); eye.position.set(0.09 * s, 1.27, 0.235); body.add(eye);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.03), black);
+    brow.position.set(0.09 * s, 1.345, 0.24); brow.rotation.z = -0.4 * s; body.add(brow);
+  }
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 0.02), lam(0x7a1a10)); mouth.position.set(0, 1.12, 0.255); body.add(mouth);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), shirt); cap.position.y = 1.28; body.add(cap);
+  const brim = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.025, 0.2), shirt); brim.position.set(0, 1.3, 0.3); body.add(brim);
+  const arm = new THREE.Group(); arm.position.set(0.37, 0.92, 0); body.add(arm);
+  const armMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.36, 4, 8), shirt); armMesh.position.y = 0.22; arm.add(armMesh);
+  const handTomato = makeTomatoMesh(); handTomato.position.y = 0.5; handTomato.scale.setScalar(1.2); arm.add(handTomato);
+  const faceSplatE = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.45), new THREE.MeshBasicMaterial({ map: splatTex[i % 3], transparent: true, depthWrite: false }));
+  faceSplatE.position.set(0, 1.24, 0.28); faceSplatE.visible = false; body.add(faceSplatE);
+  enemies.push({ root, body, arm, handTomato, faceSplat: faceSplatE, state: 'hidden', t: 0 });
+});
+
+const diff = () => clamp(elapsed / GAME_TIME, 0, 1);
+const maxActive = () => 1 + Math.floor(diff() * 3.5);
+const flightTime = () => 2.0 - 0.7 * diff() + rand(-0.15, 0.15);
+const windupTime = () => 0.8 - 0.35 * diff();
+const hiddenTime = () => rand(1.2, 3.0) * (1 - 0.4 * diff());
+const activeCount = () => enemies.filter(e => e.state !== 'hidden').length;
+const isVulnerable = (e) => e.state !== 'hidden' && e.state !== 'hit' && e.body.position.y > -0.45;
+
+const _a = new V3(), _b = new V3();
+function enemyThrow(e) {
+  e.handTomato.visible = false;
+  e.arm.rotation.x = 0; e.body.updateMatrixWorld(true);
+  const from = e.handTomato.getWorldPosition(_a);
+  const target = _b.copy(headPos).add(new V3(rand(-0.12, 0.12), rand(-0.1, 0.06), rand(-0.05, 0.05)));
+  const T = flightTime();
+  const v = new V3().subVectors(target, from).divideScalar(T);
+  v.y += 0.5 * G * T;
+  spawnTomato(from, v, 'enemy');
+  sfx.whoosh(0.25);
+}
+function updateEnemy(e, dt) {
+  const b = e.body;
+  if (state !== 'playing' && e.state !== 'hit' && e.state !== 'hidden') { e.state = 'duck'; }
+  switch (e.state) {
+    case 'hidden':
+      b.position.y += (HIDE_Y - b.position.y) * Math.min(1, dt * 8);
+      if (state === 'playing') {
+        e.t -= dt;
+        if (e.t <= 0) {
+          if (activeCount() < maxActive()) { e.state = 'rising'; e.t = 0.35; e.handTomato.visible = true; e.faceSplat.visible = false; }
+          else e.t = rand(0.3, 0.8);
+        }
+      }
+      break;
+    case 'rising':
+      e.t -= dt; b.position.y = UP_Y + (HIDE_Y - UP_Y) * clamp(e.t / 0.35, 0, 1);
+      if (e.t <= 0) { e.state = 'aim'; e.t = windupTime(); }
+      break;
+    case 'aim':
+      e.t -= dt; e.arm.rotation.x += (-1.5 - e.arm.rotation.x) * Math.min(1, dt * 10);
+      if (e.t <= 0) { enemyThrow(e); e.state = 'throw'; e.t = 0.22; }
+      break;
+    case 'throw':
+      e.t -= dt; e.arm.rotation.x += (1.1 - e.arm.rotation.x) * Math.min(1, dt * 18);
+      if (e.t <= 0) { e.state = 'linger'; e.t = rand(0.5, 1.2); }
+      break;
+    case 'linger':
+      e.t -= dt; e.arm.rotation.x += (0 - e.arm.rotation.x) * Math.min(1, dt * 6);
+      if (e.t <= 0) { e.state = 'duck'; e.t = 0.3; }
+      break;
+    case 'duck':
+      b.position.y += (HIDE_Y - b.position.y) * Math.min(1, dt * 10);
+      e.arm.rotation.x *= 0.9;
+      if (b.position.y < HIDE_Y + 0.05) { e.state = 'hidden'; e.t = hiddenTime(); }
+      break;
+    case 'hit':
+      e.t -= dt; b.rotation.x = Math.max(b.rotation.x - dt * 3, -0.6);
+      if (e.t < 0.5) b.position.y += (HIDE_Y - b.position.y) * Math.min(1, dt * 6);
+      if (e.t <= 0) { e.state = 'hidden'; e.t = rand(2.5, 4.5); b.rotation.x = 0; e.arm.rotation.x = 0; }
+      break;
+  }
+}
+function enemyHit(e, t) {
+  e.state = 'hit'; e.t = 1.0; e.faceSplat.visible = true; e.handTomato.visible = false;
+  const p = e.body.localToWorld(new V3(0, 1.6, 0));
+  if (state === 'playing') {
+    const pts = t.batted ? 250 : 100; score += pts; hits++;
+    if (t.batted) { batHits++; popup('¡BATAZO! +' + pts, p, '#ffef5a'); } else popup('+' + pts, p);
+  }
+  sfx.splat(1.2); sfx.ouch();
+}
+
+// ================== MANOS (VR) ==================
+const batWood = lam(0xc8955a), batDark = lam(0x5a3a1e);
+function makeBat() {
+  const g = new THREE.Group();
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.017, 0.74, 12), batWood);
+  barrel.rotation.x = -Math.PI / 2; barrel.position.z = -0.29; g.add(barrel); // eje del bate = -Z de la mano
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.025, 12), batDark);
+  knob.rotation.x = -Math.PI / 2; knob.position.z = 0.085; g.add(knob);
+  const tape = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.019, 0.18, 10), batDark);
+  tape.rotation.x = -Math.PI / 2; tape.position.z = 0.0; g.add(tape);
+  return g;
+}
+function makeBatter(bat, hand = null) {
+  return { bat, hand, b0: new V3(), t0: new V3(), b1: new V3(), t1: new V3(), valid: false };
+}
+function sampleBat(bt) {
+  bt.b0.copy(bt.b1); bt.t0.copy(bt.t1);
+  bt.bat.updateWorldMatrix(true, false);
+  bt.b1.copy(BAT_BASE).applyMatrix4(bt.bat.matrixWorld);
+  bt.t1.copy(BAT_TIP).applyMatrix4(bt.bat.matrixWorld);
+  if (!bt.valid) { bt.b0.copy(bt.b1); bt.t0.copy(bt.t1); bt.valid = true; }
+}
+
+const hands = [];
+for (let i = 0; i < 2; i++) {
+  const controller = renderer.xr.getController(i); player.add(controller);
+  const grip = renderer.xr.getControllerGrip(i); player.add(grip);
+  const glove = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), lam(0xf4f4f4)); glove.scale.set(1, 0.85, 1.3); grip.add(glove);
+  const bat = makeBat(); grip.add(bat);
+  const held = makeTomatoMesh(); held.position.set(0, 0.01, -0.075); grip.add(held);
+  const h = { i, controller, grip, bat, held, source: null, mode: 'tomato', holding: false, pressed: 0, hist: [], btnPrev: [] };
+  h.batter = makeBatter(bat, h);
+  controller.addEventListener('connected', (e) => {
+    h.source = e.data; h.mode = e.data.handedness === 'left' ? 'tomato' : 'bat';
+    h.pressed = 0; h.holding = false; h.batter.valid = false; h.hist.length = 0; applyMode(h);
+  });
+  controller.addEventListener('disconnected', () => { h.source = null; h.holding = false; h.pressed = 0; });
+  const down = () => { initAudio(); h.pressed++; if (h.mode === 'tomato' && !h.holding) { h.holding = true; applyMode(h); } };
+  const up = () => { h.pressed = Math.max(0, h.pressed - 1); if (h.pressed === 0 && h.holding) throwFromHand(h); };
+  controller.addEventListener('selectstart', down); controller.addEventListener('selectend', up);
+  controller.addEventListener('squeezestart', down); controller.addEventListener('squeezeend', up);
+  applyMode(h);
+  hands.push(h);
+}
+function applyMode(h) {
+  h.bat.visible = h.mode === 'bat';
+  h.held.visible = h.mode === 'tomato';
+  h.held.scale.setScalar(h.holding ? 1 : 0.55);
+  h.batter.valid = false;
+}
+function handVelocity(h) {
+  const hs = h.hist; if (hs.length < 2) return new V3();
+  const last = hs[hs.length - 1];
+  let first = hs[0];
+  for (let k = hs.length - 2; k >= 0; k--) { if (last.t - hs[k].t >= 0.06) { first = hs[k]; break; } }
+  const dt = last.t - first.t; if (dt <= 0) return new V3();
+  return new V3().subVectors(last.p, first.p).divideScalar(dt);
+}
+function throwFromHand(h) {
+  h.holding = false;
+  const p = h.held.getWorldPosition(new V3());
+  const v = handVelocity(h).multiplyScalar(THROW_BOOST);
+  if (v.length() > 40) v.setLength(40);
+  spawnTomato(p, v, 'player', 0.15);
+  if (v.length() > 3) sfx.whoosh(Math.min(1, v.length() / 15));
+  buzz(h, 0.3, 30);
+  applyMode(h);
+}
+function buzz(h, intensity, ms) {
+  try { const a = h?.source?.gamepad?.hapticActuators?.[0]; if (a?.pulse) a.pulse(intensity, ms); } catch (e) {}
+}
+function updateHand(h) {
+  if (!h.source) return;
+  h.grip.updateWorldMatrix(true, true);
+  const p = h.held.getWorldPosition(new V3());
+  h.hist.push({ p, t: now }); while (h.hist.length > 12) h.hist.shift();
+  const gp = h.source.gamepad;
+  if (gp) {
+    const btn = (k) => !!(gp.buttons[k] && gp.buttons[k].pressed);
+    if (btn(4) && !h.btnPrev[4]) { // A / X: cambiar tomate <-> bate
+      if (h.holding) { h.holding = false; }
+      h.mode = h.mode === 'bat' ? 'tomato' : 'bat'; h.pressed = 0; applyMode(h); buzz(h, 0.2, 20);
+    }
+    if (btn(5) && !h.btnPrev[5] && state !== 'playing') startGame(); // B / Y: empezar también
+    h.btnPrev[4] = btn(4); h.btnPrev[5] = btn(5);
+  }
+  if (h.mode === 'bat') sampleBat(h.batter); else h.batter.valid = false;
+}
+
+// ================== BATE EN LA PC (para probar sin casco) ==================
+const deskPivot = new THREE.Group(); deskPivot.position.set(0.38, -0.42, -0.3); camera.add(deskPivot);
+const deskBat = makeBat(); deskBat.rotation.x = 0.55; deskPivot.add(deskBat);
+const deskBatter = makeBatter(deskBat);
+let swingT = -1;
+const SWING_REST = 2.6, SWING_END = -0.7;
+deskPivot.rotation.y = SWING_REST;
+function deskSwing() { if (swingT < 0) { swingT = 0; sfx.whoosh(0.4); } }
+function updateDeskBat(dt) {
+  if (swingT >= 0) {
+    swingT += dt;
+    if (swingT < 0.16) deskPivot.rotation.y = SWING_REST + (SWING_END - SWING_REST) * (swingT / 0.16);
+    else if (swingT < 0.5) deskPivot.rotation.y = SWING_END + (SWING_REST - SWING_END) * ((swingT - 0.16) / 0.34);
+    else { deskPivot.rotation.y = SWING_REST; swingT = -1; }
+  }
+  sampleBat(deskBatter);
+}
+
+// ================== GOLPE CON EL BATE ==================
+const A = new V3(), B = new V3(), P = new V3(), C = new V3(), AB = new V3(), N = new V3(), bv = new V3(), tv = new V3(), vr = new V3();
+function tryBat(t, bt, dt) {
+  for (let s = 0; s <= 4; s++) {
+    const k = s / 4;
+    A.lerpVectors(bt.b0, bt.b1, k); B.lerpVectors(bt.t0, bt.t1, k); P.lerpVectors(t.prev, t.obj.position, k);
+    AB.subVectors(B, A);
+    const u = clamp(P.clone().sub(A).dot(AB) / Math.max(AB.lengthSq(), 1e-6), 0, 1);
+    C.copy(A).addScaledVector(AB, u);
+    const d = P.distanceTo(C);
+    if (d > BAT_HIT_R + TOMATO_R) continue;
+    bv.subVectors(bt.b1, bt.b0).divideScalar(dt); tv.subVectors(bt.t1, bt.t0).divideScalar(dt);
+    const batVel = bv.lerp(tv, u);
+    if (d > 1e-4) N.subVectors(P, C).divideScalar(d); else N.copy(t.vel).negate().normalize();
+    vr.subVectors(t.vel, batVel);
+    const vn = vr.dot(N);
+    if (vn >= 0 && batVel.length() < 1.5) continue;     // se están separando y el bate casi quieto
+    const newVel = new V3().copy(vr);
+    if (vn < 0) newVel.addScaledVector(N, -1.6 * vn);  // rebote
+    newVel.add(batVel).addScaledVector(batVel, 0.7);    // empuje extra del swing: que se sienta potente
+    if (newVel.length() > 38) newVel.setLength(38);
+    if (newVel.length() < 3) newVel.copy(N).multiplyScalar(3);
+    t.vel.copy(newVel);
+    t.obj.position.copy(C).addScaledVector(N, BAT_HIT_R + TOMATO_R + 0.01);
+    t.prev.copy(t.obj.position);
+    const wasEnemy = t.owner === 'enemy';
+    t.owner = 'player'; t.batted = true; t.noBatUntil = now + 0.25; t.age = 0;
+    sfx.crack(); burst(t.obj.position, 5, 1.2);
+    if (bt.hand) buzz(bt.hand, 1.0, 70);
+    if (wasEnemy && state === 'playing') { score += 25; popup('+25', t.obj.position.clone().add(new V3(0, 0.3, 0)), '#ffffff'); }
+    return true;
+  }
+  return false;
+}
+
+// ================== FÍSICA DE TOMATES ==================
+function segPointDist(p, a, b) {
+  AB.subVectors(b, a);
+  const u = clamp(_a.subVectors(p, a).dot(AB) / Math.max(AB.lengthSq(), 1e-9), 0, 1);
+  return _b.copy(a).addScaledVector(AB, u).distanceTo(p);
+}
+const lp = new V3(), tmp = new V3(), headC = new V3(), torsoC = new V3();
+function splatAt(pos, vol = 1) {
+  burst(pos, 14, 2.4);
+  const d = pos.distanceTo(headPos);
+  sfx.splat(clamp(vol * 2.2 / (1 + d * 0.35), 0.05, 1.2));
+}
+function updateTomatoes(dt) {
+  const batters = [];
+  if (renderer.xr.isPresenting) { for (const h of hands) if (h.source && h.mode === 'bat' && h.batter.valid) batters.push(h.batter); }
+  else batters.push(deskBatter);
+  for (const t of tomatoes) {
+    if (!t.alive) continue;
+    const pos = t.obj.position;
+    t.prev.copy(pos);
+    t.vel.y -= G * dt; pos.addScaledVector(t.vel, dt); t.age += dt;
+    t.obj.rotation.x += t.spin.x * dt; t.obj.rotation.y += t.spin.y * dt; t.obj.rotation.z += t.spin.z * dt;
+
+    if (now >= t.noBatUntil) { for (const bt of batters) if (tryBat(t, bt, dt)) break; }
+
+    // ¿le pegó al jugador?
+    if (t.owner === 'enemy' && segPointDist(headPos, t.prev, pos) < HEAD_HIT_R + TOMATO_R) { playerHit(); killTomato(t); continue; }
+
+    // ¿le pegó al cartel?
+    if (sign.visible && t.owner === 'player' && t.prev.z > SIGN_Z && pos.z <= SIGN_Z) {
+      const k = (t.prev.z - SIGN_Z) / (t.prev.z - pos.z);
+      lp.lerpVectors(t.prev, pos, k);
+      if (Math.abs(lp.x) < SIGN_W / 2 && Math.abs(lp.y - SIGN_Y) < SIGN_H / 2) {
+        lp.z = SIGN_Z + 0.02; splatAt(lp); killTomato(t); startGame(); continue;
+      }
+    }
+
+    // ¿le pegó a un enemigo?
+    if (t.owner === 'player') {
+      let hitE = null;
+      for (const e of enemies) {
+        if (!isVulnerable(e)) continue;
+        e.body.updateWorldMatrix(true, false);
+        headC.set(0, 1.22, 0).applyMatrix4(e.body.matrixWorld);
+        torsoC.set(0, 0.72, 0).applyMatrix4(e.body.matrixWorld);
+        if (segPointDist(headC, t.prev, pos) < 0.29 + TOMATO_R || segPointDist(torsoC, t.prev, pos) < 0.36 + TOMATO_R) { hitE = e; break; }
+      }
+      if (hitE) { splatAt(pos, 1.4); enemyHit(hitE, t); killTomato(t); continue; }
+    }
+
+    // cajones
+    let hitCrate = false;
+    for (const c of crates) {
+      for (let s = 1; s <= 2; s++) {
+        tmp.lerpVectors(t.prev, pos, s / 2).applyMatrix4(c.inv);
+        if (Math.abs(tmp.x) < c.half.x + TOMATO_R && Math.abs(tmp.y) < c.half.y + TOMATO_R && Math.abs(tmp.z) < c.half.z + TOMATO_R) { hitCrate = true; break; }
+      }
+      if (hitCrate) break;
+    }
+    if (hitCrate) { splatAt(pos); killTomato(t); continue; }
+
+    // piso
+    if (pos.y < TOMATO_R) {
+      pos.y = TOMATO_R; splatAt(pos); groundSplat(pos.x, pos.z, rand(0.35, 0.6)); killTomato(t); continue;
+    }
+    if (t.age > 10 || pos.lengthSq() > 120 * 120) killTomato(t);
+  }
+}
+
+function playerHit() {
+  sfx.hurt();
+  faceSplat.material.map = splatTex[(Math.random() * 3) | 0]; faceSplat.rotation.z = rand(0, 6.28);
+  faceSplat.position.set(rand(-0.06, 0.06), rand(-0.04, 0.04), -0.3);
+  faceSplatT = 1.6;
+  for (const h of hands) buzz(h, 0.8, 120);
+  if (state !== 'playing') return;
+  lives--;
+  if (lives <= 0) endGame();
+}
+
+// ================== FLUJO ==================
+function startGame() {
+  if (state === 'playing' || now < signReadyAt) return;
+  initAudio();
+  state = 'playing'; score = 0; lives = MAX_LIVES; timeLeft = GAME_TIME; elapsed = 0; hits = 0; batHits = 0;
+  sign.visible = false;
+  enemies.forEach((e, i) => { e.state = 'hidden'; e.t = 1.2 + i * 0.5 + rand(0, 1); e.body.rotation.x = 0; e.faceSplat.visible = false; });
+  for (const t of tomatoes) if (t.owner === 'enemy') killTomato(t);
+  sfx.start();
+}
+function endGame() {
+  state = 'over';
+  if (score > best) { best = score; try { localStorage.setItem('tomates_best', String(best)); } catch (e) {} }
+  drawSign('over'); sign.visible = true; signReadyAt = now + 1.5;
+  sfx.end();
+}
+
+// ================== ENTRADA EN PC ==================
+let yaw = 0, pitch = 0;
+renderer.domElement.addEventListener('mousemove', (e) => {
+  yaw = -(e.clientX / innerWidth - 0.5) * 1.8; pitch = -(e.clientY / innerHeight - 0.5) * 1.0;
+});
+renderer.domElement.addEventListener('mousedown', (e) => {
+  if (renderer.xr.isPresenting) return;
+  initAudio();
+  if (e.button === 0) {
+    const dir = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const from = new V3(-0.15, -0.15, -0.3).applyMatrix4(camera.matrixWorld);
+    spawnTomato(from, dir.multiplyScalar(15).add(new V3(0, 2.2, 0)), 'player', 0.15);
+    sfx.whoosh(0.6);
+  } else if (e.button === 2) deskSwing();
+});
+renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyF') deskSwing();
+  if (e.code === 'Space') { initAudio(); if (state !== 'playing') startGame(); }
+});
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+});
+
+// ================== BOTÓN ENTRAR A VR ==================
+const vrBtn = document.getElementById('vrBtn');
+let xrSession = null;
+async function setupVR() {
+  if (!('xr' in navigator)) { vrBtn.textContent = 'Este navegador no tiene VR (jugá en la PC)'; return; }
+  let ok = false; try { ok = await navigator.xr.isSessionSupported('immersive-vr'); } catch (e) {}
+  if (!ok) { vrBtn.textContent = (window.isSecureContext ? 'VR no disponible' : 'VR necesita HTTPS') + ' (jugá en la PC)'; return; }
+  vrBtn.disabled = false; vrBtn.textContent = 'ENTRAR A VR';
+  vrBtn.onclick = async () => {
+    initAudio();
+    if (xrSession) { xrSession.end(); return; }
+    try {
+      const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
+      xrSession = s; await renderer.xr.setSession(s);
+      vrBtn.textContent = 'SALIR DE VR';
+      s.addEventListener('end', () => {
+        xrSession = null; vrBtn.textContent = 'ENTRAR A VR';
+        camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0); camera.updateMatrixWorld();
+      });
+    } catch (e) { vrBtn.textContent = 'No se pudo entrar a VR: ' + e.message; }
+  };
+}
+setupVR();
+
+// ================== LOOP ==================
+drawSign('menu');
+const clock = new THREE.Clock();
+let paused = false;
+function frame(dtForced) {
+  const dt = dtForced ?? Math.min(clock.getDelta(), 0.05);
+  now += dt;
+  const xr = renderer.xr.isPresenting;
+
+  if (xr) renderer.xr.updateCamera(camera);       // pose de la cabeza de ESTE cuadro
+  else { camera.rotation.set(pitch, yaw, 0, 'YXZ'); }
+  scene.updateMatrixWorld();
+  camera.getWorldPosition(headPos);
+
+  deskPivot.visible = !xr;
+  document.getElementById('cross').style.display = xr ? 'none' : 'block';
+  if (xr) { for (const h of hands) { h.grip.visible = !!h.source; updateHand(h); } }
+  else updateDeskBat(dt);
+
+  if (state === 'playing') {
+    elapsed += dt; timeLeft -= dt;
+    if (timeLeft <= 0) { timeLeft = 0; endGame(); }
+  }
+  for (const e of enemies) updateEnemy(e, dt);
+  updateTomatoes(dt);
+  updateJuice(dt);
+
+  for (const p of popups) if (p.life > 0) {
+    p.life -= dt; p.sp.position.y += dt * 0.6;
+    p.sp.material.opacity = clamp(p.life * 2, 0, 1);
+    if (p.life <= 0) p.sp.visible = false;
+  }
+  if (faceSplatT > 0) { faceSplatT -= dt; faceSplat.material.opacity = clamp(faceSplatT, 0, 0.95); }
+
+  drawHUD();
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(() => { if (!paused) frame(); });
+
+// para pruebas desde la consola
+window.__juego = { get state() { return state; }, get score() { return score; }, get lives() { return lives; }, spawnTomato, startGame, deskSwing, enemies, headPos, V3, frame, scene, camera, pause(v) { paused = v; } };
+</script>
+</body>
+</html>
