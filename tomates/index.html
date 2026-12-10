@@ -1172,6 +1172,14 @@ function updateTrackedHandGameplay(xrHands, menuOpen) {
     }
   } catch (e) { console.warn('[tomates] Sin mapa compartido:', e?.message || e); }
   try {
+    const permMod = await import('/shared/xr-permissions.js');
+    permMod.mountPermissionsButton({
+      gameId: 'tomates',
+      gameTitle: 'Guerra de Tomates',
+      anchorSelector: '#ui a[href="/"]'
+    });
+  } catch (e) { console.warn('[tomates] Sin panel de permisos:', e?.message || e); }
+  try {
     const kitMod = await import('/shared/xr-kit.js');
     xrKit = kitMod.createSharedXRExperience(THREE, {
       renderer,

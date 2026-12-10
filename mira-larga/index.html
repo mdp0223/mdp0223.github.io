@@ -579,6 +579,7 @@ function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/
 addEventListener('resize',resize);resize();R.setAnimationLoop(frame);
 (async()=>{
   try{sharedMapApi=await import('/shared/map-loader.js');sharedMapApi.mountSharedMapHud();const mid=sharedMapApi.getSelectedMapFromUrlOrStorage();if(mid)await sharedMapApi.loadSharedMap(scene,mid,{renderer:R,camera:cam,THREE:T,defaultObjects:[defaultArenaGroup]})}catch(e){}
+  try{const pm=await import('/shared/xr-permissions.js');pm.mountPermissionsButton({gameId:'mira-larga',gameTitle:'Mira Larga',anchorSelector:'#menu a[href="/"]'})}catch(e){}
   try{const km=await import('/shared/xr-kit.js');xrKit=km.createSharedXRExperience(T,{renderer:R,scene,camera:cam,playerRig:rig,gameId:'mira-larga',gameTitle:'Mira Larga',environment:'street',handTheme:'tactical',directionalLight:sun,hemisphereLight:hemi,floorY:0,enableLocomotion:false,mapLoader:sharedMapApi,
     extraMenuActions:[{id:'swap',label:'🔫 Halcón ↔ Gorrión',closeAfter:false,onClick:()=>swapW()},{id:'restart',label:'🔄 Reiniciar Duelo',onClick:()=>newMatch()}],
     onRestart:()=>newMatch(),

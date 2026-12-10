@@ -3,6 +3,7 @@ export * from './xr-audio.js';
 export * from './xr-hands.js';
 export * from './xr-ui.js';
 export * from './xr-mr.js';
+export * from './xr-permissions.js';
 
 import { configureQuestRenderer, negotiateQuestFrameRate, buildXRSessionInit, createComfortVignette, createLocomotionController, getXRPrefs, setXRPrefs } from './xr-comfort.js';
 import { createSpatialAudioEngine } from './xr-audio.js';
