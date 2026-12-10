@@ -36,6 +36,7 @@
   </div>
 </div>
 <div id="ui">
+  <a href="/" style="font:700 14px/1.2 system-ui,sans-serif;padding:12px 16px;border-radius:10px;border:1px solid rgba(255,255,255,0.28);background:rgba(15,23,42,0.85);color:#f8fafc;text-decoration:none;">← Hub</a>
   <button id="vrBtn" disabled>Buscando VR…</button>
   <div id="help">En la PC: <b>WASD / Flechas</b> para deslizarte · <b>Shift</b> correr · mouse para apuntar · <b>clic</b> tira · <b>F</b> o <b>clic der.</b> batea · <b>Espacio</b> empieza</div>
 </div>
@@ -61,6 +62,11 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local-floor');
 document.body.appendChild(renderer.domElement);
@@ -137,10 +143,55 @@ function syncVrTurnRig() {
   }
 }
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x6a8f4a, 2.2));
-const sun = new THREE.DirectionalLight(0xffffff, 1.8);
-sun.position.set(5, 10, 4);
+const hemi = new THREE.HemisphereLight(0xeef6ff, 0x6a8f4a, 1.85);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff5e0, 1.9);
+sun.position.set(12, 22, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -22;
+sun.shadow.camera.right = 22;
+sun.shadow.camera.top = 22;
+sun.shadow.camera.bottom = -22;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 80;
+sun.shadow.bias = -0.0006;
 scene.add(sun);
+
+// Lightweight Studio PMREM IBL for richer shading
+if (typeof THREE.PMREMGenerator === 'function') {
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envS = new THREE.Scene();
+    envS.background = new THREE.Color(0x9fd6f5);
+    envS.add(new THREE.HemisphereLight(0xffffff, 0x6a8f4a, 1.4));
+    const k = new THREE.DirectionalLight(0xfff1d6, 1.6);
+    k.position.set(5, 10, 4);
+    envS.add(k);
+    scene.environment = pmrem.fromScene(envS, 0.04).texture;
+    pmrem.dispose();
+  } catch {}
+}
+
+const defaultWorldGroup = new THREE.Group();
+scene.add(defaultWorldGroup);
+
+// Gradient Sky Dome
+(() => {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#3b82f6');
+  gr.addColorStop(0.55, '#93c5fd');
+  gr.addColorStop(1, '#e0f2fe');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(160, 24, 16),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false })
+  );
+  defaultWorldGroup.add(dome);
+})();
 
 const lam = (color) => new THREE.MeshLambertMaterial({ color });
 
@@ -179,15 +230,15 @@ const groundTex = (() => {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 })();
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(GROUND, GROUND), new THREE.MeshLambertMaterial({ map: groundTex }));
-ground.rotation.x = -Math.PI / 2; scene.add(ground);
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; defaultWorldGroup.add(ground);
 
 function tree(x, z, s) {
   const g = new THREE.Group();
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 2.2 * s, 7), lam(0x7a4b26));
-  trunk.position.y = 1.1 * s; g.add(trunk);
+  trunk.position.y = 1.1 * s; trunk.castShadow = true; g.add(trunk);
   const top = new THREE.Mesh(new THREE.IcosahedronGeometry(1.9 * s, 0), lam(0x3f9a3a));
-  top.position.y = 3.4 * s; g.add(top);
-  g.position.set(x, 0, z); scene.add(g);
+  top.position.y = 3.4 * s; top.castShadow = true; g.add(top);
+  g.position.set(x, 0, z); defaultWorldGroup.add(g);
 }
 for (let i = 0; i < 18; i++) {
   const a = (i / 18) * Math.PI * 2 + rand(-0.12, 0.12), r = rand(26, 42);
@@ -201,12 +252,12 @@ for (let i = 0; i < 7; i++) {
   }
   const a = rand(-1.6, 1.6);
   cl.position.set(Math.sin(a) * 95, rand(28, 40), -Math.cos(a) * 95); cl.lookAt(0, cl.position.y, 0);
-  scene.add(cl);
+  defaultWorldGroup.add(cl);
 }
 const obstacles = [{ x: -0.85, z: -0.35, r: 0.55 }];
 function hay(x, z, ry) {
   const h = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.2, 14), lam(0xe2c25a));
-  h.rotation.set(0, ry, Math.PI / 2); h.position.set(x, 0.6, z); scene.add(h);
+  h.rotation.set(0, ry, Math.PI / 2); h.position.set(x, 0.6, z); h.castShadow = true; h.receiveShadow = true; defaultWorldGroup.add(h);
   obstacles.push({ x, z, r: 0.92 });
 }
 hay(-3.2, 1.5, 0.3); hay(3.4, 1.2, -0.4); hay(-4.5, -2, 1.2); hay(4.6, -2.5, 1.0);
@@ -250,11 +301,11 @@ function makeTomatoMesh() {
 }
 {
   const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.42, 14, 1, true), new THREE.MeshLambertMaterial({ color: 0xb07a3c, side: THREE.DoubleSide }));
-  basket.position.set(-0.85, 0.21, -0.35); scene.add(basket);
+  basket.position.set(-0.85, 0.21, -0.35); basket.castShadow = true; defaultWorldGroup.add(basket);
   for (let i = 0; i < 11; i++) {
     const t = makeTomatoMesh();
     t.position.set(-0.85 + rand(-0.17, 0.17), 0.4 + rand(0, 0.08), -0.35 + rand(-0.17, 0.17));
-    t.rotation.set(rand(-0.4, 0.4), rand(0, 6), rand(-0.4, 0.4)); scene.add(t);
+    t.rotation.set(rand(-0.4, 0.4), rand(0, 6), rand(-0.4, 0.4)); defaultWorldGroup.add(t);
   }
 }
 
@@ -458,7 +509,7 @@ function killTomato(t) { t.alive = false; t.obj.visible = false; }
 const crates = [];
 function makeCrate(x, z, ry) {
   const c = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 0.6), lam(0xb5854b));
-  c.position.set(x, 0.55, z); c.rotation.y = ry; scene.add(c);
+  c.position.set(x, 0.55, z); c.rotation.y = ry; c.castShadow = true; c.receiveShadow = true; scene.add(c);
   const band = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.12, 0.62), lam(0x7a4b26));
   band.position.y = 0.3; c.add(band);
   const band2 = band.clone(); band2.position.y = -0.3; c.add(band2);
@@ -476,8 +527,8 @@ SPOTS.forEach(([deg, d], i) => {
   const root = new THREE.Group(); root.position.set(sx * d, 0, sz * d); root.lookAt(0, 0, 0); scene.add(root);
   const body = new THREE.Group(); body.position.y = HIDE_Y; root.add(body);
   const shirt = lam(enemyColors[i]), skin = lam(0xf2c299), black = lam(0x1a1a1a);
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.5, 4, 10), shirt); torso.position.y = 0.62; body.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 12), skin); head.position.y = 1.22; body.add(head);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.5, 4, 10), shirt); torso.position.y = 0.62; torso.castShadow = true; body.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 12), skin); head.position.y = 1.22; head.castShadow = true; body.add(head);
   for (const s of [-1, 1]) {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), black); eye.position.set(0.09 * s, 1.27, 0.235); body.add(eye);
     const brow = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.03), black);
@@ -491,7 +542,7 @@ SPOTS.forEach(([deg, d], i) => {
   const handTomato = makeTomatoMesh(); handTomato.position.y = 0.5; handTomato.scale.setScalar(1.2); arm.add(handTomato);
   const faceSplatE = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.45), new THREE.MeshBasicMaterial({ map: splatTex[i % 3], transparent: true, depthWrite: false }));
   faceSplatE.position.set(0, 1.24, 0.28); faceSplatE.visible = false; body.add(faceSplatE);
-  enemies.push({ root, body, arm, handTomato, faceSplat: faceSplatE, state: 'hidden', t: 0, throwStyle: 'mixed', curveSide: 1, peekX: 0 });
+  enemies.push({ root, body, arm, handTomato, faceSplat: faceSplatE, state: 'hidden', t: 0, throwStyle: 'mixed', curveSide: 1, peekX: 0, dodgeCd: 0 });
 });
 
 const diff = () => clamp(elapsed / GAME_TIME, 0, 1);
@@ -556,9 +607,27 @@ function enemyThrow(e) {
 }
 function updateEnemy(e, dt) {
   const b = e.body;
+  if (e.dodgeCd > 0) e.dodgeCd = Math.max(0, e.dodgeCd - dt);
   if (state !== 'playing' && e.state !== 'hit' && e.state !== 'hidden') { e.state = 'duck'; }
   if (e.state === 'rising' || e.state === 'aim' || e.state === 'linger') {
     e.root.lookAt(headPos.x, 0, headPos.z);
+    // Agile dodge/duck reflex when a player tomato flies close!
+    if (e.dodgeCd <= 0 && (e.state === 'aim' || e.state === 'linger')) {
+      const ew = e.body.getWorldPosition(_a);
+      for (const t of tomatoes) {
+        if (!t.alive || t.owner !== 'player') continue;
+        const d = t.obj.position.distanceTo(ew);
+        if (d < 4.5 && t.vel.lengthSq() > 16) {
+          e.dodgeCd = 2.4;
+          if (Math.random() < 0.42) {
+            e.state = 'duck'; e.t = 0.28;
+          } else {
+            e.peekX = clamp(e.peekX + (e.peekX >= 0 ? -0.45 : 0.45), -0.46, 0.46);
+          }
+          break;
+        }
+      }
+    }
   }
   switch (e.state) {
     case 'hidden':
@@ -588,6 +657,7 @@ function updateEnemy(e, dt) {
       break;
     case 'aim': {
       e.t -= dt;
+      b.position.x += (e.peekX - b.position.x) * Math.min(1, dt * 10);
       const aimX = e.throwStyle === 'lob' ? -2.05 : e.throwStyle === 'fastball' ? -1.25 : -1.5;
       const aimZ = e.throwStyle === 'curve' ? e.curveSide * 0.45 : 0;
       e.arm.rotation.x += (aimX - e.arm.rotation.x) * Math.min(1, dt * 10);
@@ -601,7 +671,7 @@ function updateEnemy(e, dt) {
       if (e.t <= 0) { e.state = 'linger'; e.t = rand(0.5, 1.2); }
       break;
     case 'linger':
-      e.t -= dt; e.arm.rotation.x += (0 - e.arm.rotation.x) * Math.min(1, dt * 6);
+      e.t -= dt; b.position.x += (e.peekX - b.position.x) * Math.min(1, dt * 10); e.arm.rotation.x += (0 - e.arm.rotation.x) * Math.min(1, dt * 6);
       if (e.t <= 0) { e.state = 'duck'; e.t = 0.3; }
       break;
     case 'duck':
@@ -625,6 +695,7 @@ function enemyHit(e, t) {
     if (t.batted) { batHits++; popup('¡BATAZO! +' + pts, p, '#ffef5a'); } else popup('+' + pts, p);
   }
   sfx.splat(1.2); sfx.ouch();
+  xrKit?.audio?.playImpact?.('splat', p, 1.0);
 }
 
 // ================== MANOS (VR) ==================
@@ -664,8 +735,8 @@ for (let i = 0; i < 2; i++) {
     h.pressed = 0; h.holding = false; h.batter.valid = false; h.hist.length = 0; applyMode(h);
   });
   controller.addEventListener('disconnected', () => { h.source = null; h.holding = false; h.pressed = 0; });
-  const down = () => { initAudio(); h.pressed++; if (h.mode === 'tomato' && !h.holding) { h.holding = true; applyMode(h); } };
-  const up = () => { h.pressed = Math.max(0, h.pressed - 1); if (h.pressed === 0 && h.holding) throwFromHand(h); };
+  const down = () => { if (h.source?.hand || xrKit?.menu?.isOpen) return; initAudio(); h.pressed++; if (h.mode === 'tomato' && !h.holding) { h.holding = true; applyMode(h); } };
+  const up = () => { if (h.source?.hand) { h.pressed = 0; h.holding = false; return; } h.pressed = Math.max(0, h.pressed - 1); if (h.pressed === 0 && h.holding) throwFromHand(h); };
   controller.addEventListener('selectstart', down); controller.addEventListener('selectend', up);
   controller.addEventListener('squeezestart', down); controller.addEventListener('squeezeend', up);
   applyMode(h);
@@ -691,7 +762,10 @@ function throwFromHand(h) {
   const v = handVelocity(h).multiplyScalar(THROW_BOOST);
   if (v.length() > 40) v.setLength(40);
   spawnTomato(p, v, 'player', 0.15);
-  if (v.length() > 3) sfx.whoosh(Math.min(1, v.length() / 15));
+  if (v.length() > 3) {
+    sfx.whoosh(Math.min(1, v.length() / 15));
+    xrKit?.audio?.playWhoosh?.(p, v.length() / 10);
+  }
   buzz(h, 0.3, 30);
   applyMode(h);
 }
@@ -760,8 +834,13 @@ function tryBat(t, bt, dt) {
     t.obj.position.copy(C).addScaledVector(N, BAT_HIT_R + TOMATO_R + 0.01);
     t.prev.copy(t.obj.position);
     const wasEnemy = t.owner === 'enemy';
-    t.owner = 'player'; t.batted = true; t.curve.set(0, 0, 0); t.noBatUntil = now + 0.25; t.age = 0;
+    t.owner = 'player'; t.batted = true;
+    // Transfer bat swing side spin into realistic Magnus curve!
+    t.curve.set(-batVel.z * 0.18, 0.6, batVel.x * 0.18);
+    t.spin.set(batVel.y * 1.8, -batVel.x * 2.2, batVel.z * 1.8);
+    t.noBatUntil = now + 0.25; t.age = 0;
     sfx.crack(); burst(t.obj.position, 5, 1.2);
+    xrKit?.audio?.playImpact?.('wood', t.obj.position, clamp(batVel.length() / 10, 0.45, 1));
     if (bt.hand) buzz(bt.hand, 1.0, 70);
     if (wasEnemy && state === 'playing') { score += 25; popup('+25', t.obj.position.clone().add(new V3(0, 0.3, 0)), '#ffffff'); }
     return true;
@@ -780,15 +859,21 @@ function splatAt(pos, vol = 1) {
   burst(pos, 14, 2.4);
   const d = pos.distanceTo(headPos);
   sfx.splat(clamp(vol * 2.2 / (1 + d * 0.35), 0.05, 1.2));
+  xrKit?.audio?.playImpact?.('splat', pos, clamp(vol, 0.25, 1));
 }
 function updateTomatoes(dt) {
   const batters = [];
-  if (renderer.xr.isPresenting) { for (const h of hands) if (h.source && h.mode === 'bat' && h.batter.valid) batters.push(h.batter); }
+  if (renderer.xr.isPresenting) {
+    for (const h of hands) if (h.source && !h.source.hand && h.mode === 'bat' && h.batter.valid) batters.push(h.batter);
+    if (handBatter.valid) batters.push(handBatter);
+  }
   else batters.push(deskBatter);
   for (const t of tomatoes) {
     if (!t.alive) continue;
     const pos = t.obj.position;
     t.prev.copy(pos);
+    const spd = t.vel.length();
+    if (spd > 0.2) t.vel.multiplyScalar(1 - Math.min(0.25, 0.014 * spd * dt));
     t.vel.addScaledVector(t.curve, dt);
     t.vel.y -= G * dt; pos.addScaledVector(t.vel, dt); t.age += dt;
     t.obj.rotation.x += t.spin.x * dt; t.obj.rotation.y += t.spin.y * dt; t.obj.rotation.z += t.spin.z * dt;
@@ -882,35 +967,53 @@ function readStickAxes(gp) {
   return (sx * sx + sy * sy) >= (tx * tx + ty * ty) ? { x: sx, y: sy } : { x: tx, y: ty };
 }
 
+let snapTurnLatch = false;
 function updateVrLocomotion(dt) {
   const s = renderer.xr.getSession();
   if (!s) return;
-  let moveX = 0, moveY = 0, lookX = 0, lookY = 0;
+  let moveX = 0, moveY = 0, lookX = 0;
   let leftStickClick = false;
   const activeWithGp = [...s.inputSources].filter(src => !src.hand && src.gamepad);
   for (const src of activeWithGp) {
     const { x, y } = readStickAxes(src.gamepad);
     const h = src.handedness || 'none';
     if (h === 'right') {
-      if (Math.abs(x) > 0.10) lookX += x;
-      if (Math.abs(y) > 0.10) lookY += y;
+      if (Math.abs(x) > 0.14) lookX += x;
     } else {
       if (Math.abs(x) > 0.16) moveX += x;
       if (Math.abs(y) > 0.16) moveY += y;
       if (src.gamepad.buttons?.[3]?.pressed) leftStickClick = true;
     }
   }
-  const effLookY = Math.abs(lookX) > 0.45 && Math.abs(lookY) < 0.25 ? 0 : lookY;
-  const sx = shapeLookAxis(lookX), sy = shapeLookAxis(effLookY);
-  if (sx !== 0 || sy !== 0) {
+  const prefs = xrKit?.getXRPrefs?.() || { turnMode: 'snap', snapAngleDeg: 30, smoothTurnSpeed: 2.2, moveSpeed: 1.0 };
+  const sx = shapeLookAxis(lookX);
+  let turnedNow = false;
+  vrPitch = 0; // Strictly yaw-only turning in VR (eliminates vertical pitch nausea)
+  if (prefs.turnMode === 'snap') {
+    if (Math.abs(lookX) > 0.62) {
+      if (!snapTurnLatch) {
+        const prevOff = getHeadOffsetXZ(vrYaw);
+        vrYaw += ((lookX > 0 ? -1 : 1) * (prefs.snapAngleDeg || 30) * Math.PI) / 180;
+        const nextOff = getHeadOffsetXZ(vrYaw);
+        player.position.x += prevOff.x - nextOff.x;
+        player.position.z += prevOff.z - nextOff.z;
+        syncVrTurnRig();
+        player.updateMatrixWorld(true);
+        snapTurnLatch = true;
+        turnedNow = true;
+      }
+    } else if (Math.abs(lookX) < 0.32) {
+      snapTurnLatch = false;
+    }
+  } else if (sx !== 0) {
     const prevOff = getHeadOffsetXZ(vrYaw);
-    vrYaw -= sx * 2.7 * dt;
+    vrYaw -= sx * (prefs.smoothTurnSpeed || 2.2) * dt;
     const nextOff = getHeadOffsetXZ(vrYaw);
     player.position.x += prevOff.x - nextOff.x;
     player.position.z += prevOff.z - nextOff.z;
-    vrPitch = clamp(vrPitch - sy * 1.9 * dt, -1.12, 1.12);
     syncVrTurnRig();
     player.updateMatrixWorld(true);
+    turnedNow = true;
   }
   const rawMag = Math.hypot(moveX, moveY);
   if (leftStickClick && !vrSprintPrev && rawMag > 0.25) vrSprint = !vrSprint;
@@ -918,13 +1021,14 @@ function updateVrLocomotion(dt) {
   if (rawMag <= 0.18) vrSprint = false;
   if (rawMag > 0.01) {
     if (rawMag > 1) { moveX /= rawMag; moveY /= rawMag; }
-    const spd = (vrSprint ? 5.8 : 3.5) * dt;
+    const spd = (vrSprint ? 5.8 : 3.5) * (prefs.moveSpeed || 1.0) * dt;
     camera.getWorldDirection(_moveFwd);
     _moveFwd.y = 0;
     if (_moveFwd.lengthSq() < 1e-4) _moveFwd.set(0, 0, -1); else _moveFwd.normalize();
     _moveRgt.set(-_moveFwd.z, 0, _moveFwd.x);
     movePlayerXZ((_moveRgt.x * moveX - _moveFwd.x * moveY) * spd, (_moveRgt.z * moveX - _moveFwd.z * moveY) * spd);
   }
+  xrKit?.vignette?.update?.(dt, Math.max(Math.min(1, rawMag) * (vrSprint ? 1.0 : 0.72), turnedNow ? 0.75 : 0));
 }
 
 renderer.domElement.addEventListener('mousemove', (e) => {
@@ -987,6 +1091,107 @@ addEventListener('resize', () => {
 });
 
 // ================== BOTÓN ENTRAR A VR ==================
+let xrKit = null;
+let sharedMapApi = null;
+const handBatGroup = new THREE.Group();
+scene.add(handBatGroup);
+const handBatMesh = makeBat();
+handBatMesh.visible = false;
+handBatGroup.add(handBatMesh);
+const handBatter = makeBatter(handBatMesh, null);
+const handTomatoMesh = makeTomatoMesh();
+handTomatoMesh.visible = false;
+scene.add(handTomatoMesh);
+let handThrowingSide = null;
+
+function updateTrackedHandGameplay(xrHands, menuOpen) {
+  if (!xrHands || !xrHands.isUsingHands() || menuOpen) {
+    handBatMesh.visible = false;
+    handBatter.valid = false;
+    handTomatoMesh.visible = false;
+    handThrowingSide = null;
+    return;
+  }
+  const domSide = xrHands.right.active ? 'right' : xrHands.left.active ? 'left' : null;
+  const offSide = domSide === 'right' && xrHands.left.active ? 'left' : domSide === 'left' && xrHands.right.active ? 'right' : null;
+
+  // Dominant hand holds baseball bat
+  if (domSide && xrHands[domSide]?.active) {
+    const dh = xrHands[domSide];
+    handBatMesh.visible = true;
+    handBatGroup.position.copy(dh.palmPos);
+    handBatGroup.quaternion.copy(dh.wristQuat);
+    sampleBat(handBatter);
+  } else {
+    handBatMesh.visible = false;
+    handBatter.valid = false;
+  }
+
+  // Off-hand (or dominant if single-handed) grabs & throws tomatoes with real 6DoF velocity!
+  const throwSide = offSide || (xrHands.left.active ? 'left' : null);
+  const th = throwSide ? xrHands[throwSide] : null;
+  if (th?.active) {
+    const grabbing = th.gripping || th.pinching;
+    if (grabbing && !handThrowingSide) {
+      handThrowingSide = throwSide;
+      handTomatoMesh.visible = true;
+    } else if (grabbing && handThrowingSide === throwSide) {
+      handTomatoMesh.position.copy(th.palmPos);
+      handTomatoMesh.quaternion.copy(th.palmQuat);
+    } else if (!grabbing && handThrowingSide === throwSide) {
+      handThrowingSide = null;
+      handTomatoMesh.visible = false;
+      const v = th.getThrowVelocity().multiplyScalar(THROW_BOOST);
+      if (v.length() < 2.2) {
+        v.copy(th.aimDir).multiplyScalar(14).add(new V3(0, 2.0, 0));
+      }
+      if (v.length() > 40) v.setLength(40);
+      spawnTomato(th.palmPos.clone(), v, 'player', 0.15);
+      xrKit?.audio?.playWhoosh?.(th.palmPos, v.length() / 10);
+    }
+  } else {
+    handThrowingSide = null;
+    handTomatoMesh.visible = false;
+  }
+}
+
+(async () => {
+  try {
+    sharedMapApi = await import('/shared/map-loader.js');
+    sharedMapApi.mountSharedMapHud();
+    const mapId = sharedMapApi.getSelectedMapFromUrlOrStorage();
+    if (mapId) {
+      await sharedMapApi.loadSharedMap(scene, mapId, { renderer, camera, THREE, defaultObjects: [defaultWorldGroup] });
+    }
+  } catch (e) { console.warn('[tomates] Sin mapa compartido:', e?.message || e); }
+  try {
+    const kitMod = await import('/shared/xr-kit.js');
+    xrKit = kitMod.createSharedXRExperience(THREE, {
+      renderer,
+      scene,
+      camera,
+      playerRig: player,
+      gameId: 'tomates',
+      gameTitle: 'Guerra de Tomates',
+      environment: 'plaza',
+      handTheme: 'emerald',
+      directionalLight: sun,
+      hemisphereLight: hemi,
+      floorY: 0,
+      enableLocomotion: false,
+      mapLoader: sharedMapApi,
+      extraMenuActions: [{ id: 'restart', label: '🔄 Empezar / Reiniciar', onClick: () => startGame() }],
+      onRestart: () => startGame(),
+      onMapChange: async (nextMapId) => {
+        if (!sharedMapApi) return;
+        if (!nextMapId) sharedMapApi.unloadSharedMap(scene);
+        else await sharedMapApi.loadSharedMap(scene, nextMapId, { renderer, camera, THREE, defaultObjects: [defaultWorldGroup] });
+      }
+    });
+    if (xrSession) await xrKit.onSessionStart(xrSession, false);
+  } catch (e) { console.warn('[tomates] Sin XR Kit:', e?.message || e); }
+})();
+
 const vrBtn = document.getElementById('vrBtn');
 let xrSession = null;
 async function setupVR() {
@@ -998,11 +1203,14 @@ async function setupVR() {
     initAudio();
     if (xrSession) { xrSession.end(); return; }
     try {
-      const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
+      const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'layers'] });
       xrSession = s; await renderer.xr.setSession(s);
+      renderer.xr.setFoveation?.(1.0);
+      await xrKit?.onSessionStart?.(s, false);
       document.body.classList.add('in-xr');
       vrBtn.textContent = 'SALIR DE VR';
       s.addEventListener('end', () => {
+        xrKit?.onSessionEnd?.();
         xrSession = null; document.body.classList.remove('in-xr'); vrBtn.textContent = 'ENTRAR A VR';
         vrYaw = 0; vrPitch = 0; lastHeadLocalYaw = 0; lastXrFrame = null; lastRefSpace = null;
         syncVrTurnRig(); player.position.set(0, 0, 0);
@@ -1026,8 +1234,12 @@ function frame(dtForced, xrFrame = null) {
     lastXrFrame = xrFrame || null;
     lastRefSpace = renderer.xr.getReferenceSpace?.() || null;
     renderer.xr.updateCamera(camera);       // pose de la cabeza de ESTE cuadro
-    updateVrLocomotion(dt);
-    syncVrTurnRig();
+    const xrState = xrKit?.update?.(lastXrFrame, lastRefSpace, dt, hands.map(h => h.controller));
+    if (!sharedMapApi?.updateSharedMapCalibrationVR(xrSession, dt, { camera }) && !xrState?.menuState?.open) {
+      updateVrLocomotion(dt);
+      syncVrTurnRig();
+    }
+    updateTrackedHandGameplay(xrKit?.hands, Boolean(xrState?.menuState?.open));
     player.updateMatrixWorld(true);
   } else {
     let mx = (moveKeys.d ? 1 : 0) - (moveKeys.a ? 1 : 0) + touchVec.x;
@@ -1051,7 +1263,13 @@ function frame(dtForced, xrFrame = null) {
 
   deskPivot.visible = !xr;
   document.getElementById('cross').style.display = xr ? 'none' : 'block';
-  if (xr) { for (const h of hands) { h.grip.visible = !!h.source; updateHand(h); } }
+  if (xr) {
+    for (const h of hands) {
+      const isCtrl = Boolean(h.source && !h.source.hand);
+      h.grip.visible = isCtrl;
+      if (isCtrl) updateHand(h); else h.batter.valid = false;
+    }
+  }
   else updateDeskBat(dt);
 
   if (state === 'playing') {

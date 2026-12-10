@@ -356,6 +356,16 @@
     .badge.vr { color: var(--vr); }
     .badge.mr { color: var(--mr); }
     .badge.ai { color: var(--ai); }
+    .badge.hand { color: #38bdf8; }
+    body.is-quest-browser #panel-games .tab-panel-inner {
+      display: flex;
+      flex-direction: column;
+    }
+    body.is-quest-browser #panel-games .grid { order: 1; }
+    body.is-quest-browser #panel-games .map-panel { order: 2; margin-top: 18px; margin-bottom: 14px; }
+    body.is-quest-browser #panel-games details.archive { order: 3; margin-top: 10px; }
+    body.is-quest-browser #panel-games .qr-panel { order: 4; margin-top: 18px; display: none; }
+    body.is-quest-browser.show-quest-qr #panel-games .qr-panel { display: flex; }
     .info p {
       margin: 0;
       color: var(--muted);
@@ -880,6 +890,7 @@
             <strong>La Lleca</strong>
             <span class="badge mr">MR</span>
             <span class="badge vr">VR</span>
+            <span class="badge hand">🖐️ Manos</span>
             <span class="badge ai">Cámara IA</span>
           </span>
           <p>Desde tu ventana o balcón: dispará a autos rojos virtuales o reales con cámara IA (2D e inmersivo) y agachate cuando pasa el patrullero.</p>
@@ -894,6 +905,7 @@
             <strong>¡Fuera palomas!</strong>
             <span class="badge mr">MR</span>
             <span class="badge vr">VR</span>
+            <span class="badge hand">🖐️ Manos</span>
             <span class="badge ai">Cámara IA</span>
           </span>
           <p>Palomas en realidad mixta que bajan a tu piso con armas y mira, más modo cámara con visión por computadora.</p>
@@ -908,6 +920,7 @@
             <strong>Bloques MR</strong>
             <span class="badge mr">MR</span>
             <span class="badge vr">VR</span>
+            <span class="badge hand">🖐️ Manos</span>
           </span>
           <p>Creá, agarrá, rotá y apilá bloques 3D sobre tu escritorio o piso real (base oficial Meta WebXR + emulador IWER en PC).</p>
         </span>
@@ -921,6 +934,7 @@
             <strong>Ventana Roja</strong>
             <span class="badge mr">MR</span>
             <span class="badge vr">VR</span>
+            <span class="badge hand">🖐️ Manos</span>
           </span>
           <p>Francotirador en el balcón: escanea los edificios de enfrente para que asomen tiradores en las ventanas, o jugá en ciudad virtual.</p>
         </span>
@@ -933,6 +947,7 @@
           <span class="title-row">
             <strong>El inconsciente</strong>
             <span class="badge vr">VR</span>
+            <span class="badge hand">🖐️ Manos</span>
           </span>
           <p>Cuatro sueños para caminar o volar: date vuelta con el cuerpo y mirá qué cambió a tus espaldas.</p>
         </span>
@@ -945,6 +960,7 @@
           <span class="title-row">
             <strong>Guerra de Tomates</strong>
             <span class="badge vr">VR</span>
+            <span class="badge hand">🖐️ Manos</span>
           </span>
           <p>Tirá tomates con una mano y devolvé con el bate los que te tiran desde atrás de los cajones. 90 segundos, 5 vidas.</p>
         </span>
@@ -957,6 +973,7 @@
           <span class="title-row">
             <strong>Mira Larga</strong>
             <span class="badge vr">VR</span>
+            <span class="badge hand">🖐️ Manos</span>
             <span class="badge">Móvil</span>
           </span>
           <p>Duelo de francotiradores en un patio de contenedores, contra bots o online con amigos (sala con código, hasta 8). Rifle pesado o liviano, primero a 7. También en celular y PC.</p>
@@ -1147,6 +1164,7 @@
     <footer>
       <span>WebXR · Meta Quest 3</span>
       <nav class="footer-links" aria-label="Repositorios y backups">
+        <button id="btn-quest-toggle-qr" class="qr-btn" type="button" hidden>📲 Mostrar QR</button>
         <a href="https://github.com/mdp0223" target="_blank" rel="noopener noreferrer">Repositorios en GitHub</a>
         <a href="https://github.com/faamdq95/mdp0223-backups/releases" target="_blank" rel="noopener noreferrer">💾 Backup GitHub</a>
         <a href="https://drive.google.com/drive/folders/1ktfm_uxjyX07loCss0_YUCbCRSnwFkhL" target="_blank" rel="noopener noreferrer">☁️ Backup Google Drive</a>
@@ -2254,6 +2272,18 @@
       }
 
       loadHubLinks();
+
+      if (/OculusBrowser|Meta Quest|Quest\s*[23]/i.test(navigator.userAgent || '')) {
+        document.body.classList.add('is-quest-browser');
+        const btnQuestQr = document.getElementById('btn-quest-toggle-qr');
+        if (btnQuestQr) {
+          btnQuestQr.hidden = false;
+          btnQuestQr.addEventListener('click', () => {
+            const shown = document.body.classList.toggle('show-quest-qr');
+            btnQuestQr.textContent = shown ? '🙈 Ocultar QR' : '📲 Mostrar QR';
+          });
+        }
+      }
     })();
   </script>
 </body>
