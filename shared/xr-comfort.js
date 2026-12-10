@@ -1,9 +1,9 @@
-export const PREFS_STORAGE_KEY = 'vr_hub_prefs_v1';
+export const PREFS_STORAGE_KEY = 'vr_hub_prefs_v2';
 
 export const DEFAULT_PREFS = Object.freeze({
-  turnMode: 'snap', // 'snap' | 'smooth'
+  turnMode: 'smooth', // 'snap' | 'smooth'
   snapAngleDeg: 30,
-  smoothTurnSpeed: 2.0,
+  smoothTurnSpeed: 2.3,
   vignette: 'medium', // 'off' | 'medium' | 'strong'
   moveSpeed: 1.0,
   masterVol: 0.85,
@@ -29,7 +29,19 @@ export function getXRPrefs() {
   if (!storage) return { ...DEFAULT_PREFS };
   try {
     const raw = storage.getItem(PREFS_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_PREFS };
+    if (!raw) {
+      const legacyRaw = storage.getItem('vr_hub_prefs_v1');
+      if (legacyRaw) {
+        const legacy = JSON.parse(legacyRaw);
+        if (legacy && typeof legacy === 'object') {
+          const { turnMode: _dropOldTurnMode, ...rest } = legacy;
+          const migrated = sanitizePrefs({ ...DEFAULT_PREFS, ...rest });
+          try { storage.setItem(PREFS_STORAGE_KEY, JSON.stringify(migrated)); } catch {}
+          return migrated;
+        }
+      }
+      return { ...DEFAULT_PREFS };
+    }
     const parsed = JSON.parse(raw);
     return sanitizePrefs({ ...DEFAULT_PREFS, ...(parsed && typeof parsed === 'object' ? parsed : {}) });
   } catch {
@@ -279,7 +291,8 @@ export function createLocomotionController(THREE, {
         }
       }
 
-      const deadzone = 0.18;
+      const moveDeadzone = 0.14;
+      const turnDeadzone = 0.12;
       let mx = 0;
       let mz = 0;
       let sprinting = false;
@@ -287,14 +300,22 @@ export function createLocomotionController(THREE, {
 
       if (leftGp) {
         const s = readStick(leftGp);
-        if (Math.abs(s.x) > deadzone) mx = s.x;
-        if (Math.abs(s.y) > deadzone) mz = s.y;
+        const rawLen = Math.hypot(s.x, s.y);
+        if (rawLen > moveDeadzone) {
+          const scaled = Math.min(1, (rawLen - moveDeadzone) / (1 - moveDeadzone));
+          const curved = 0.48 * scaled + 0.52 * scaled * scaled;
+          mx = (s.x / rawLen) * curved;
+          mz = (s.y / rawLen) * curved;
+        }
         sprinting = Boolean(leftGp.buttons?.[3]?.pressed);
       }
 
       if (rightGp) {
         const s = readStick(rightGp);
-        if (Math.abs(s.x) > deadzone) turnX = s.x;
+        if (Math.abs(s.x) > turnDeadzone) {
+          const u = Math.min(1, (Math.abs(s.x) - turnDeadzone) / (1 - turnDeadzone));
+          turnX = Math.sign(s.x) * (0.42 * u + 0.58 * u * u);
+        }
       }
 
       // Hand-tracking locomotion: left middle-pinch OR pointing+pinch drag moves in gaze/hand direction
@@ -384,7 +405,7 @@ export function createLocomotionController(THREE, {
           } else if (Math.abs(turnX) < 0.35) {
             snapLatch = false;
           }
-        } else if (Math.abs(turnX) > deadzone) {
+        } else if (Math.abs(turnX) > 0.001) {
           const delta = -turnX * prefs.smoothTurnSpeed * stepDt;
           playerRig.rotation.y += delta;
           turned = true;

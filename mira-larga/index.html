@@ -386,7 +386,7 @@ R.xr.addEventListener('sessionend',()=>{xrKit?.onSessionEnd?.();handRifleActive=
 function vrInput(dt){const ses=R.xr.getSession();if(!ses)return;
   if(sharedMapApi?.updateSharedMapCalibrationVR?.(ses,dt,{camera:cam})||xrKit?.menu?.isOpen){xrKit?.vignette?.update?.(dt,0);return}
   let mvx=0,mvz=0,leftClick=false,turnedNow=false;
-  const prefs=xrKit?.getXRPrefs?.()||{turnMode:'snap',snapAngleDeg:30,smoothTurnSpeed:2.2,moveSpeed:1.0};
+  const prefs=xrKit?.getXRPrefs?.()||{turnMode:'smooth',snapAngleDeg:30,smoothTurnSpeed:2.3,moveSpeed:1.0};
   for(const s of ses.inputSources){if(s.hand)continue;const gp=s.gamepad;if(!gp)continue;const ax=gp.axes.length>=4?[gp.axes[2],gp.axes[3]]:[gp.axes[0]||0,gp.axes[1]||0],h=s.handedness;
     if(h==='left'){mvx=ax[0];mvz=-ax[1];if(gp.buttons&&gp.buttons[3]&&gp.buttons[3].pressed)leftClick=true}
     if(h==='right'){

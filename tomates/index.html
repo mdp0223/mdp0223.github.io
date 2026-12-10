@@ -980,12 +980,12 @@ function updateVrLocomotion(dt) {
     if (h === 'right') {
       if (Math.abs(x) > 0.14) lookX += x;
     } else {
-      if (Math.abs(x) > 0.16) moveX += x;
-      if (Math.abs(y) > 0.16) moveY += y;
+      moveX += x;
+      moveY += y;
       if (src.gamepad.buttons?.[3]?.pressed) leftStickClick = true;
     }
   }
-  const prefs = xrKit?.getXRPrefs?.() || { turnMode: 'snap', snapAngleDeg: 30, smoothTurnSpeed: 2.2, moveSpeed: 1.0 };
+  const prefs = xrKit?.getXRPrefs?.() || { turnMode: 'smooth', snapAngleDeg: 30, smoothTurnSpeed: 2.3, moveSpeed: 1.0 };
   const sx = shapeLookAxis(lookX);
   let turnedNow = false;
   vrPitch = 0; // Strictly yaw-only turning in VR (eliminates vertical pitch nausea)
@@ -1016,19 +1016,26 @@ function updateVrLocomotion(dt) {
     turnedNow = true;
   }
   const rawMag = Math.hypot(moveX, moveY);
-  if (leftStickClick && !vrSprintPrev && rawMag > 0.25) vrSprint = !vrSprint;
+  const moveDz = 0.14;
+  let mag = 0;
+  if (rawMag > moveDz) {
+    const u = Math.min(1, (rawMag - moveDz) / (1 - moveDz));
+    mag = 0.5 * u + 0.5 * u * u;
+  }
+  if (leftStickClick && !vrSprintPrev && mag > 0.25) vrSprint = !vrSprint;
   vrSprintPrev = leftStickClick;
-  if (rawMag <= 0.18) vrSprint = false;
-  if (rawMag > 0.01) {
-    if (rawMag > 1) { moveX /= rawMag; moveY /= rawMag; }
-    const spd = (vrSprint ? 5.8 : 3.5) * (prefs.moveSpeed || 1.0) * dt;
+  if (mag <= 0.1) vrSprint = false;
+  if (mag > 0.001) {
+    const nx = moveX / rawMag;
+    const ny = moveY / rawMag;
+    const spd = (vrSprint ? 5.8 : 3.5) * (prefs.moveSpeed || 1.0) * mag * dt;
     camera.getWorldDirection(_moveFwd);
     _moveFwd.y = 0;
     if (_moveFwd.lengthSq() < 1e-4) _moveFwd.set(0, 0, -1); else _moveFwd.normalize();
     _moveRgt.set(-_moveFwd.z, 0, _moveFwd.x);
-    movePlayerXZ((_moveRgt.x * moveX - _moveFwd.x * moveY) * spd, (_moveRgt.z * moveX - _moveFwd.z * moveY) * spd);
+    movePlayerXZ((_moveRgt.x * nx - _moveFwd.x * ny) * spd, (_moveRgt.z * nx - _moveFwd.z * ny) * spd);
   }
-  xrKit?.vignette?.update?.(dt, Math.max(Math.min(1, rawMag) * (vrSprint ? 1.0 : 0.72), turnedNow ? 0.75 : 0));
+  xrKit?.vignette?.update?.(dt, Math.max(mag * (vrSprint ? 1.0 : 0.72), turnedNow ? 0.75 : 0));
 }
 
 renderer.domElement.addEventListener('mousemove', (e) => {
