@@ -45,12 +45,14 @@ body.touch #hp{bottom:auto;top:10px;left:64px}body.touch #ammo{bottom:auto;top:1
 #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:rgba(255,255,255,.35)}
 .tb{position:absolute;border:2px solid rgba(255,255,255,.35);background:rgba(20,20,40,.45);border-radius:50%;width:58px;height:58px;font-size:12px;font-weight:700;display:grid;place-items:center;touch-action:none}
 .tb.on{background:rgba(255,122,46,.6)}
+.tb.sel{border-color:var(--o);background:rgba(255,122,46,.45)}
 #bFire{right:4vw;bottom:8vh;width:92px;height:92px;background:rgba(255,122,46,.45);font-size:15px}
 #bScope{right:calc(4vw + 104px);bottom:5vh;width:68px;height:68px}
 #bJump{right:calc(4vw + 6px);bottom:calc(8vh + 104px)}
 #bCrouch{right:calc(4vw + 80px);bottom:calc(8vh + 84px)}
 #bReload{right:calc(4vw + 186px);bottom:5vh}
 #bSwap{right:calc(4vw + 150px);bottom:calc(5vh + 76px)}
+#bSprint{left:calc(4vw + 34px);bottom:calc(6vh + 144px);width:62px;height:62px}
 #pauseB{position:fixed;top:10px;left:10px;width:44px;height:44px;border-radius:10px;border:0;background:rgba(10,10,22,.6);display:none}
 body.touch.playing #pauseB{display:block}
 #menu{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:linear-gradient(180deg,rgba(20,16,40,.35),rgba(20,16,40,.75));overflow:auto;touch-action:pan-y}
@@ -100,6 +102,7 @@ body.client .hostonly{display:none}
   <div class="tb" id="bScope" data-a="scope">MIRA</div>
   <div class="tb" id="bJump" data-a="jump">SALTO</div>
   <div class="tb" id="bCrouch" data-a="crouch">AGACH.</div>
+  <div class="tb" id="bSprint" data-a="sprint">CORRER</div>
   <div class="tb" id="bReload" data-a="reload">RECAR.</div>
   <div class="tb" id="bSwap" data-a="swap">ARMA</div>
 </div>
@@ -125,9 +128,9 @@ body.client .hostonly{display:none}
     </div>
     <p id="note"></p>
     <details><summary>Controles</summary>
-      <p><b>PC:</b> WASD mover · mouse apuntar · clic tirar · clic derecho mira (2 niveles en el Halcón) · R recargar · Q cambiar rifle · Espacio saltar · C agacharse · Esc pausa.</p>
-      <p><b>Celular (horizontal):</b> joystick izquierdo para moverte, arrastrá en la mitad derecha para apuntar, botones TIRO, MIRA, ARMA, RECAR., SALTO y AGACH.</p>
-      <p><b>Meta Quest:</b> stick izquierdo mover · stick derecho girar · gatillo derecho tirar · A recargar · B cambiar rifle. La mira del rifle tiene zoom real: acercala al ojo. Agachate de verdad para cubrirte.</p>
+      <p><b>PC:</b> WASD mover · Shift correr · mouse apuntar · clic tirar · clic derecho mira (2 niveles en el Halcón) · R recargar · Q cambiar rifle · Espacio saltar · C agacharse · Esc pausa.</p>
+      <p><b>Celular (horizontal):</b> joystick izquierdo para moverte, arrastrá en la mitad derecha para apuntar, botones TIRO, MIRA, CORRER, ARMA, RECAR., SALTO y AGACH.</p>
+      <p><b>Meta Quest:</b> stick izquierdo mover (clic stick: correr) · stick derecho girar suave · gatillo derecho tirar · A recargar · B cambiar rifle. La mira del rifle tiene zoom real: acercala al ojo. Agachate de verdad para cubrirte.</p>
       <p><b>Con amigos:</b> uno toca «Crear sala» y pasa el código de 4 letras; los demás lo escriben y tocan «Unirse». Hasta 8 personas mezclando PC, celular y Quest; los bots completan los equipos. El que crea la sala elige equipos, tamaño y dificultad, y tiene que dejar el juego abierto: si lo cierra, la sala se termina.</p>
       <p><b>Halcón:</b> un tiro al cuerpo mata, cerrojo lento, impreciso sin mira. <b>Gorrión:</b> más rápido y liviano, 75 al cuerpo, mata a la cabeza.</p>
     </details>
@@ -319,8 +322,8 @@ function collide(e,r=.35){for(const o of OB){if(e.p.y>=o.h-.05)continue;const cx
   for(const o of ENT){if(o===e||!o.alive||!e.alive)continue;const dx=e.p.x-o.p.x,dz=e.p.z-o.p.z,d=Math.hypot(dx,dz);if(d<.6&&d>1e-4){e.p.x+=dx/d*(.6-d)*.5;e.p.z+=dz/d*(.6-d)*.5}}}
 function groundAt(e){let g=0;for(const o of OB)if(o.h<=e.p.y+.06&&e.p.x>o.x0-.1&&e.p.x<o.x1+.1&&e.p.z>o.z0-.1&&e.p.z<o.z1+.1)g=Math.max(g,o.h);return g}
 // ---------------- input
-const K={},inp={mx:0,mz:0};let lookId=null,joyId=null,jo={x:0,y:0},lx=0,ly=0;
-addEventListener('keydown',e=>{K[e.code]=true;if(!P||S.paused)return;if(e.code==='KeyR')startReload(P);if(e.code==='KeyQ'||e.code==='Digit1'||e.code==='Digit2')swapW();if(e.code==='KeyC')P.crouch=!P.crouch;if(e.code==='Space')jump()});
+const K={},inp={mx:0,mz:0};let lookId=null,joyId=null,jo={x:0,y:0},lx=0,ly=0,touchSprint=false;
+addEventListener('keydown',e=>{K[e.code]=true;if(!P||S.paused)return;if(e.code==='KeyR')startReload(P);if(e.code==='KeyQ'||e.code==='Digit1'||e.code==='Digit2')swapW();if(e.code==='KeyC'){P.crouch=!P.crouch;$('bCrouch')?.classList.toggle('sel',P.crouch);if(P.crouch){touchSprint=false;$('bSprint')?.classList.remove('sel')}}if(e.code==='Space')jump()});
 addEventListener('keyup',e=>{K[e.code]=false});
 const cv=$('c');
 cv.addEventListener('mousedown',e=>{if(touch||S.vr||!P||S.phase==='menu')return;if(S.paused)return;if(!document.pointerLockElement&&!S.noLock){lockPtr();return}if(e.button===0)playerFire();if(e.button===2)toggleScope()});
@@ -333,7 +336,7 @@ function jump(){if(!P||!P.alive||S.vr||S.phase!=='live')return;if(P.p.y<=groundA
 // touch
 const tc=$('tc');
 tc.addEventListener('pointerdown',e=>{if(S.paused)return;const a=e.target.dataset&&e.target.dataset.a;e.preventDefault();
-  if(a){e.target.classList.add('on');setTimeout(()=>e.target.classList.remove('on'),120);if(a==='fire'){playerFire();firing=e.pointerId}else if(a==='scope')toggleScope();else if(a==='jump')jump();else if(a==='crouch'){P.crouch=!P.crouch;$('bCrouch').classList.toggle('sel',P.crouch)}else if(a==='reload')startReload(P);else if(a==='swap')swapW();
+  if(a){e.target.classList.add('on');setTimeout(()=>e.target.classList.remove('on'),120);if(a==='fire'){playerFire();firing=e.pointerId}else if(a==='scope')toggleScope();else if(a==='jump')jump();else if(a==='crouch'){P.crouch=!P.crouch;$('bCrouch').classList.toggle('sel',P.crouch);if(P.crouch){touchSprint=false;$('bSprint').classList.remove('sel')}}else if(a==='sprint'){touchSprint=!touchSprint;if(touchSprint&&P.crouch){P.crouch=false;$('bCrouch').classList.remove('sel')}$('bSprint').classList.toggle('sel',touchSprint)}else if(a==='reload')startReload(P);else if(a==='swap')swapW();
     if(a==='fire'&&lookId===null){lookId=e.pointerId;lx=e.clientX;ly=e.clientY}return}
   if(e.clientX<innerWidth*.45&&joyId===null){joyId=e.pointerId;const r=$('joy').getBoundingClientRect();jo={x:r.left+r.width/2,y:r.top+r.height/2};joyMove(e)}else if(lookId===null){lookId=e.pointerId;lx=e.clientX;ly=e.clientY}});
 let firing=null;
@@ -352,21 +355,24 @@ function fixHands(){const r=ctrls.find(c=>c.userData.hand==='right')||ctrls.find
 const hudC=document.createElement('canvas');hudC.width=512;hudC.height=160;const hudT=new T.CanvasTexture(hudC);hudT.encoding=T.sRGBEncoding;
 const vrHud=new T.Mesh(new T.PlaneGeometry(.5,.156),new T.MeshBasicMaterial({map:hudT,transparent:true,depthTest:false}));vrHud.position.set(0,-.33,-.9);vrHud.rotation.x=-.3;vrHud.renderOrder=999;vrHud.visible=false;cam.add(vrHud);
 const flashS=new T.Mesh(new T.SphereGeometry(.25,12,8),new T.MeshBasicMaterial({color:0xcc1010,side:T.BackSide,transparent:true,opacity:0,depthTest:false}));flashS.renderOrder=998;cam.add(flashS);
-let vrFlash=0,vrSnap=false,vrBtn={},vrHudT=0;
+let vrFlash=0,vrBtn={},vrHudT=0,vrSprint=false,vrSprintPrev=false;
 function drawVRHud(){const g=hudC.getContext('2d');g.clearRect(0,0,512,160);g.fillStyle='rgba(12,12,26,.7)';g.fillRect(0,0,512,160);g.font='bold 30px sans-serif';g.fillStyle='#3d9bff';g.fillText(S.score[0],20,40);g.fillStyle='#fff';g.fillText(clockTxt(),210,40);g.fillStyle='#ff7a2e';g.fillText(S.score[1],470,40);
   g.font='bold 26px sans-serif';g.fillStyle=P.hp>40?'#5ee08a':'#ff5a4a';g.fillText('♥ '+Math.max(0,Math.ceil(P.hp)),20,90);g.fillStyle='#fff';g.fillText(`${WP[P.w].name}  ${P.rl>0?'recargando':P.mag[P.w]+' / '+P.res[P.w]}`,170,90);
   g.font='bold 22px sans-serif';g.fillStyle='#ffd27a';g.fillText(bigTxt||(S.feed[0]?S.feed[0].txt:''),20,138);hudT.needsUpdate=true}
 function placeVR(){if(!S.vr||!P)return;rig.rotation.y=P.yaw;rig.position.set(0,0,0);rig.updateMatrixWorld(true);cam.getWorldPosition(vA);rig.position.set(P.p.x-vA.x,0,P.p.z-vA.z)}
 R.xr.addEventListener('sessionstart',()=>{S.vr=true;cam.position.set(0,0,0);cam.rotation.set(0,0,0);vmGun.visible=false;vrHud.visible=true;$('menu').classList.add('hide');$('hud').classList.add('hide');placeVR()});
 R.xr.addEventListener('sessionend',()=>{S.vr=false;vrHud.visible=false;flashS.material.opacity=0;rig.rotation.set(0,0,0);applyZoom();pause()});
-function vrInput(dt){const ses=R.xr.getSession();if(!ses)return;let mvx=0,mvz=0;
+function vrInput(dt){const ses=R.xr.getSession();if(!ses)return;let mvx=0,mvz=0,leftClick=false;
   for(const s of ses.inputSources){const gp=s.gamepad;if(!gp)continue;const ax=gp.axes.length>=4?[gp.axes[2],gp.axes[3]]:[gp.axes[0]||0,gp.axes[1]||0],h=s.handedness;
-    if(h==='left'){mvx=ax[0];mvz=-ax[1]}
-    if(h==='right'){if(Math.abs(ax[0])>.7){if(!vrSnap){vrSnap=true;snapTurn(-Math.sign(ax[0])*Math.PI/6)}}else if(Math.abs(ax[0])<.3)vrSnap=false;
+    if(h==='left'){mvx=ax[0];mvz=-ax[1];if(gp.buttons&&gp.buttons[3]&&gp.buttons[3].pressed)leftClick=true}
+    if(h==='right'){if(Math.abs(ax[0])>.12){const u=Math.min(1,(Math.abs(ax[0])-.12)/.88),sx=Math.sign(ax[0])*(.42*u+.58*u*u);snapTurn(-sx*2.5*dt)}
       const b=gp.buttons,pr=i=>b[i]&&b[i].pressed;if(pr(0)&&!vrBtn.t)playerFire();if(pr(4)&&!vrBtn.a)startReload(P);if(pr(5)&&!vrBtn.b)swapW();vrBtn={t:pr(0),a:pr(4),b:pr(5)}}}
   cam.getWorldPosition(vA);const hx=vA.x,hz=vA.z;P.eye=Math.max(.5,Math.min(2.2,vA.y-rig.position.y));P.crouch=P.eye<1.2;
-  cam.getWorldDirection(vB);vB.y=0;vB.normalize();const rx=-vB.z,rz=vB.x;const L=Math.hypot(mvx,mvz)>.15?1:0,sp=WP[P.w].speed;
-  P.p.set(hx,0,hz);if(L&&P.alive&&S.phase!=='freeze'){P.p.x+=(vB.x*mvz+rx*mvx)*sp*dt;P.p.z+=(vB.z*mvz+rz*mvx)*sp*dt}P.spd=L?sp*Math.min(1,Math.hypot(mvx,mvz)):0;
+  cam.getWorldDirection(vB);vB.y=0;vB.normalize();const rx=-vB.z,rz=vB.x;const rawL=Math.hypot(mvx,mvz),L=rawL>.15?Math.min(1,(rawL-.15)/.85):0;
+  if(leftClick&&!vrSprintPrev&&rawL>.22&&!P.crouch)vrSprint=!vrSprint;
+  vrSprintPrev=leftClick;if(rawL<=.16||P.crouch)vrSprint=false;
+  const sp=WP[P.w].speed*(vrSprint&&L>0?1.55:1);
+  P.p.set(hx,0,hz);if(L>0&&P.alive&&S.phase!=='freeze'){const k=L/rawL;P.p.x+=(vB.x*mvz*k+rx*mvx*k)*sp*dt;P.p.z+=(vB.z*mvz*k+rz*mvx*k)*sp*dt}P.spd=sp*L;
   collide(P,.3);rig.position.x+=P.p.x-hx;rig.position.z+=P.p.z-hz;P.yaw=Math.atan2(-vB.x,-vB.z)}
 function snapTurn(a){cam.getWorldPosition(vA);rig.rotation.y+=a;rig.updateMatrixWorld(true);cam.getWorldPosition(vB);rig.position.x+=vA.x-vB.x;rig.position.z+=vA.z-vB.z}
 async function enterVR(){try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});initAudio();if(S.net!=='client'||P)startGame();await R.xr.setSession(s)}catch(e){$('note').textContent='No se pudo abrir VR acá ('+(e&&e.name||'error')+'). Abrí el juego directo en el navegador del Quest, fuera del visor de Claude.'}}
@@ -475,7 +481,9 @@ function playerUpdate(dt){const W=WP[P.w];P.cd=Math.max(0,P.cd-dt);P.draw=Math.m
   vmGun.visible=!(P.zoom>0);
   let mx=inp.mx,mz=inp.mz;if(K.KeyW||K.ArrowUp)mz=1;if(K.KeyS||K.ArrowDown)mz=-1;if(K.KeyA||K.ArrowLeft)mx=-1;if(K.KeyD||K.ArrowRight)mx=1;
   const L=Math.hypot(mx,mz);if(L>1){mx/=L;mz/=L}if(S.phase==='freeze'||S.paused){mx=mz=0}
-  const sp=W.speed*(P.crouch?.45:1)*(P.zoom>0?.6:1),fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw);
+  if((K.ShiftLeft||K.ShiftRight)&&L>0&&P.zoom===0&&P.crouch){P.crouch=false;$('bCrouch')?.classList.remove('sel')}
+  const sprinting=(K.ShiftLeft||K.ShiftRight||touchSprint)&&L>0&&P.zoom===0&&!P.crouch;
+  const sp=W.speed*(P.crouch?.45:(sprinting?1.55:1))*(P.zoom>0?.6:1),fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw);
   P.p.x+=(fx*mz+rx*mx)*sp*dt;P.p.z+=(fz*mz+rz*mx)*sp*dt;P.spd=Math.hypot(mx,mz)*sp;
   P.vy-=18*dt;P.p.y+=P.vy*dt;collide(P);const g=groundAt(P);if(P.p.y<=g){P.p.y=g;P.vy=0}
   P.eye+=((P.crouch?1.05:1.62)-P.eye)*Math.min(1,dt*10);

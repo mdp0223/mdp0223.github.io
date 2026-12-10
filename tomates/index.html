@@ -12,14 +12,32 @@
   #vrBtn:disabled{background:#6b6b6b;box-shadow:none;cursor:default}
   #help{background:rgba(0,0,0,.55);color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;text-align:center;max-width:92vw;line-height:1.4}
   #cross{position:fixed;left:50%;top:50%;width:12px;height:12px;margin:-8px 0 0 -8px;border:2px solid #fff;border-radius:50%;pointer-events:none;z-index:5;mix-blend-mode:difference}
+  #touch{position:fixed;z-index:12;inset:auto 0 0 0;pointer-events:none;padding:0 max(16px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:none;justify-content:space-between;align-items:flex-end;gap:12px}
+  body.touch-on #touch{display:flex}
+  @media (pointer:coarse){#touch{display:flex}}
+  body.in-xr #touch{display:none!important}
+  .touch-pad{pointer-events:auto;position:relative;width:104px;height:104px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(0,0,0,.38);touch-action:none}
+  .touch-knob{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:rgba(224,50,42,.82);border:2px solid #fff;pointer-events:none}
+  .touch-btns{pointer-events:auto;display:flex;gap:10px;align-items:flex-end}
+  .touch-btns button{width:70px;height:70px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(20,14,10,.72);color:#fff;font-weight:800;font-size:12px;touch-action:none}
+  .touch-btns button.on{background:#e0322a;border-color:#fff}
+  .touch-btns #tThrow{width:84px;height:84px;background:#e0322a}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
 <body>
 <div id="cross"></div>
+<div id="touch">
+  <div id="tPad" class="touch-pad" aria-label="Deslizamiento"><div id="tKnob" class="touch-knob"></div></div>
+  <div class="touch-btns">
+    <button id="tSprint" type="button">CORRER</button>
+    <button id="tBat" type="button">BATEAR</button>
+    <button id="tThrow" type="button">TIRAR</button>
+  </div>
+</div>
 <div id="ui">
   <button id="vrBtn" disabled>Buscando VR…</button>
-  <div id="help">En la PC: mové el mouse para apuntar · <b>clic</b> tira un tomate · <b>F</b> o <b>clic derecho</b> batea · <b>Espacio</b> empieza</div>
+  <div id="help">En la PC: <b>WASD / Flechas</b> para deslizarte · <b>Shift</b> correr · mouse para apuntar · <b>clic</b> tira · <b>F</b> o <b>clic der.</b> batea · <b>Espacio</b> empieza</div>
 </div>
 <script type="module">
 import * as THREE from 'three';
@@ -53,9 +71,71 @@ scene.fog = new THREE.Fog(0x9fd6f5, 45, 130);
 
 const player = new THREE.Group();
 scene.add(player);
+const vrTurnRig = new THREE.Group();
+vrTurnRig.rotation.order = 'YXZ';
+player.add(vrTurnRig);
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 300);
 camera.position.set(0, 1.6, 0);
-player.add(camera);
+vrTurnRig.add(camera);
+
+let vrYaw = 0, vrPitch = 0, lastHeadLocalYaw = 0;
+let lastXrFrame = null, lastRefSpace = null;
+const _upAxis = new V3(0, 1, 0), _pitchAxis = new V3(1, 0, 0);
+const _qYaw = new THREE.Quaternion(), _qPitch = new THREE.Quaternion();
+const _headFwd = new V3(), _headYawOff = new V3(), _headRigOff = new V3();
+const _tmpHeadPos = new V3(), _tmpHeadQuat = new THREE.Quaternion();
+
+function shapeLookAxis(v, dz = 0.10) {
+  const av = Math.abs(v);
+  if (av <= dz) return 0;
+  const u = Math.min(1, (av - dz) / (1 - dz));
+  return Math.sign(v) * (0.42 * u + 0.58 * u * u);
+}
+function getXrLocalHeadPose(outPos, outQuat) {
+  if (renderer.xr.isPresenting && lastXrFrame && lastRefSpace) {
+    try {
+      const vp = lastXrFrame.getViewerPose(lastRefSpace);
+      if (vp?.transform) {
+        const p = vp.transform.position, o = vp.transform.orientation;
+        outPos.set(p.x, p.y, p.z);
+        if (outQuat) outQuat.set(o.x, o.y, o.z, o.w);
+        return true;
+      }
+    } catch (e) {}
+  }
+  outPos.copy(camera.position);
+  if (outQuat) outQuat.copy(camera.quaternion);
+  return false;
+}
+function getHeadOffsetXZ(yawAngle = vrYaw) {
+  if (renderer.xr.isPresenting) {
+    getXrLocalHeadPose(_tmpHeadPos, null);
+    _qYaw.setFromAxisAngle(_upAxis, yawAngle);
+    _headYawOff.copy(_tmpHeadPos).applyQuaternion(_qYaw);
+    return { x: _headYawOff.x, z: _headYawOff.z };
+  }
+  return { x: camera.position.x, z: camera.position.z };
+}
+function syncVrTurnRig() {
+  if (renderer.xr.isPresenting) {
+    getXrLocalHeadPose(_tmpHeadPos, _tmpHeadQuat);
+    _headFwd.set(0, 0, -1).applyQuaternion(_tmpHeadQuat);
+    if (_headFwd.x * _headFwd.x + _headFwd.z * _headFwd.z > 1e-4) {
+      lastHeadLocalYaw = Math.atan2(-_headFwd.x, -_headFwd.z);
+    }
+    const totalYaw = vrYaw + lastHeadLocalYaw;
+    _qYaw.setFromAxisAngle(_upAxis, vrYaw);
+    _pitchAxis.set(Math.cos(totalYaw), 0, -Math.sin(totalYaw));
+    _qPitch.setFromAxisAngle(_pitchAxis, vrPitch);
+    vrTurnRig.quaternion.multiplyQuaternions(_qPitch, _qYaw);
+    _headYawOff.copy(_tmpHeadPos).applyQuaternion(_qYaw);
+    _headRigOff.copy(_tmpHeadPos).applyQuaternion(vrTurnRig.quaternion);
+    vrTurnRig.position.copy(_headYawOff).sub(_headRigOff);
+  } else {
+    vrTurnRig.quaternion.identity();
+    vrTurnRig.position.set(0, 0, 0);
+  }
+}
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x6a8f4a, 2.2));
 const sun = new THREE.DirectionalLight(0xffffff, 1.8);
@@ -123,11 +203,39 @@ for (let i = 0; i < 7; i++) {
   cl.position.set(Math.sin(a) * 95, rand(28, 40), -Math.cos(a) * 95); cl.lookAt(0, cl.position.y, 0);
   scene.add(cl);
 }
+const obstacles = [{ x: -0.85, z: -0.35, r: 0.55 }];
 function hay(x, z, ry) {
   const h = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.2, 14), lam(0xe2c25a));
   h.rotation.set(0, ry, Math.PI / 2); h.position.set(x, 0.6, z); scene.add(h);
+  obstacles.push({ x, z, r: 0.92 });
 }
 hay(-3.2, 1.5, 0.3); hay(3.4, 1.2, -0.4); hay(-4.5, -2, 1.2); hay(4.6, -2.5, 1.0);
+
+function movePlayerXZ(dx, dz) {
+  const R = 0.28;
+  const ho = getHeadOffsetXZ();
+  const minZ = (sign.visible ? -2.1 : -4.2) + R;
+  let nx = clamp(player.position.x + ho.x + dx, -6.2 + R, 6.2 - R);
+  let nz = clamp(player.position.z + ho.z + dz, minZ, 5.2 - R);
+  for (let pass = 0; pass < 2; pass++) {
+    for (const ob of obstacles) {
+      const ox = nx - ob.x, oz = nz - ob.z, d2 = ox * ox + oz * oz, minD = ob.r + R;
+      if (d2 < minD * minD) {
+        if (d2 > 1e-6) {
+          const d = Math.sqrt(d2);
+          nx = ob.x + (ox / d) * minD;
+          nz = ob.z + (oz / d) * minD;
+        } else {
+          nz = ob.z + minD;
+        }
+      }
+    }
+    nx = clamp(nx, -6.2 + R, 6.2 - R);
+    nz = clamp(nz, minZ, 5.2 - R);
+  }
+  player.position.x = nx - ho.x;
+  player.position.z = nz - ho.z;
+}
 
 // Canasta de tomates al lado del jugador (decorativa: los tomates son infinitos)
 const tomatoGeo = new THREE.SphereGeometry(TOMATO_R, 14, 10); tomatoGeo.scale(1, 0.85, 1);
@@ -174,10 +282,10 @@ function drawSign(mode) {
     g.fillStyle = '#c4160e'; g.font = '900 84px system-ui, sans-serif';
     g.fillText('GUERRA DE TOMATES', W / 2, 105);
     g.fillStyle = '#333'; g.font = '600 33px system-ui, sans-serif';
-    g.fillText('Mano izquierda: TOMATE  (gatillo = agarrar, soltar = tirar)', W / 2, 220);
-    g.fillText('Mano derecha: BATE  (devolvé los tomatazos)', W / 2, 280);
-    g.fillText('Botón A / X: cambiar tomate ↔ bate', W / 2, 340);
-    g.fillText('Esquivá con la cabeza los que no puedas batear', W / 2, 400);
+    g.fillText('Mano izq.: TOMATE · Mano der.: BATE', W / 2, 210);
+    g.fillText('Stick izq.: caminar (clic: correr) · Stick der.: girar vista', W / 2, 270);
+    g.fillText('Botón A / X: cambiar tomate ↔ bate', W / 2, 330);
+    g.fillText('¡Cuidado! Cada rival tira con fuerza, ángulo y curvas distintas', W / 2, 390);
     g.fillStyle = '#c4160e'; g.font = '800 46px system-ui, sans-serif';
     g.fillText('¡Tirale un tomate a este cartel para empezar!', W / 2, 490);
   } else {
@@ -326,17 +434,20 @@ let score = 0, lives = MAX_LIVES, timeLeft = GAME_TIME, elapsed = 0, hits = 0, b
 let best = 0; try { best = +localStorage.getItem('tomates_best') || 0; } catch (e) {}
 let signReadyAt = 0, now = 0;
 const headPos = new V3(0, 1.6, 0);
+const prevHeadPos = new V3(0, 1.6, 0);
+const playerVel = new V3();
 
 // ================== TOMATES LIBRES ==================
 const tomatoes = [];
 for (let i = 0; i < 48; i++) {
   const obj = makeTomatoMesh(); obj.visible = false; scene.add(obj);
-  tomatoes.push({ obj, vel: new V3(), prev: new V3(), spin: new V3(), owner: 'player', batted: false, alive: false, age: 0, noBatUntil: 0, born: 0 });
+  tomatoes.push({ obj, vel: new V3(), prev: new V3(), spin: new V3(), curve: new V3(), owner: 'player', batted: false, alive: false, age: 0, noBatUntil: 0, born: 0 });
 }
-function spawnTomato(pos, vel, owner, noBat = 0) {
+function spawnTomato(pos, vel, owner, noBat = 0, curve = null) {
   let t = tomatoes.find(x => !x.alive);
   if (!t) t = tomatoes.reduce((a, b) => (a.born < b.born ? a : b));
   t.obj.position.copy(pos); t.prev.copy(pos); t.vel.copy(vel);
+  if (curve) t.curve.copy(curve); else t.curve.set(0, 0, 0);
   t.spin.set(rand(-8, 8), rand(-8, 8), rand(-8, 8));
   t.owner = owner; t.batted = false; t.alive = true; t.age = 0; t.born = now; t.noBatUntil = now + noBat;
   t.obj.visible = true; return t;
@@ -380,53 +491,113 @@ SPOTS.forEach(([deg, d], i) => {
   const handTomato = makeTomatoMesh(); handTomato.position.y = 0.5; handTomato.scale.setScalar(1.2); arm.add(handTomato);
   const faceSplatE = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.45), new THREE.MeshBasicMaterial({ map: splatTex[i % 3], transparent: true, depthWrite: false }));
   faceSplatE.position.set(0, 1.24, 0.28); faceSplatE.visible = false; body.add(faceSplatE);
-  enemies.push({ root, body, arm, handTomato, faceSplat: faceSplatE, state: 'hidden', t: 0 });
+  enemies.push({ root, body, arm, handTomato, faceSplat: faceSplatE, state: 'hidden', t: 0, throwStyle: 'mixed', curveSide: 1, peekX: 0 });
 });
 
 const diff = () => clamp(elapsed / GAME_TIME, 0, 1);
 const maxActive = () => 1 + Math.floor(diff() * 3.5);
-const flightTime = () => 2.0 - 0.7 * diff() + rand(-0.15, 0.15);
 const windupTime = () => 0.8 - 0.35 * diff();
 const hiddenTime = () => rand(1.2, 3.0) * (1 - 0.4 * diff());
 const activeCount = () => enemies.filter(e => e.state !== 'hidden').length;
 const isVulnerable = (e) => e.state !== 'hidden' && e.state !== 'hit' && e.body.position.y > -0.45;
 
-const _a = new V3(), _b = new V3();
+function pickThrowStyle() {
+  const d = diff();
+  const r = Math.random();
+  const wFast = 0.22 + 0.08 * d;
+  const wLob = 0.22;
+  const wCurve = 0.18 + 0.08 * d;
+  const wLead = 0.16;
+  if (r < wFast) return 'fastball';
+  if (r < wFast + wLob) return 'lob';
+  if (r < wFast + wLob + wCurve) return 'curve';
+  if (r < wFast + wLob + wCurve + wLead) return 'lead';
+  return 'mixed';
+}
+
+const _a = new V3(), _b = new V3(), _c = new V3(), _right = new V3();
 function enemyThrow(e) {
   e.handTomato.visible = false;
-  e.arm.rotation.x = 0; e.body.updateMatrixWorld(true);
+  e.arm.rotation.x = 0; e.arm.rotation.z = 0; e.body.updateMatrixWorld(true);
   const from = e.handTomato.getWorldPosition(_a);
-  const target = _b.copy(headPos).add(new V3(rand(-0.12, 0.12), rand(-0.1, 0.06), rand(-0.05, 0.05)));
-  const T = flightTime();
+  const style = e.throwStyle || pickThrowStyle();
+  const d = diff();
+  let T, target, curveAcc = null, spinVec = null;
+
+  if (style === 'fastball') {
+    T = rand(0.68, 0.96) * (1 - 0.16 * d);
+    target = _b.copy(headPos).add(_c.set(rand(-0.22, 0.22), rand(-0.24, 0.05), rand(-0.06, 0.06)));
+  } else if (style === 'lob') {
+    T = rand(2.10, 2.85);
+    target = _b.copy(headPos).add(_c.set(rand(-0.28, 0.28), rand(-0.08, 0.14), rand(-0.18, 0.18)));
+  } else if (style === 'curve') {
+    T = rand(1.15, 1.65);
+    target = _b.copy(headPos).add(_c.set(rand(-0.16, 0.16), rand(-0.14, 0.08), rand(-0.06, 0.06)));
+    const toTarget = _c.subVectors(target, from); toTarget.y = 0;
+    if (toTarget.lengthSq() < 1e-4) toTarget.set(0, 0, 1); else toTarget.normalize();
+    _right.set(-toTarget.z, 0, toTarget.x);
+    const latAcc = (e.curveSide || 1) * rand(2.2, 4.2);
+    curveAcc = _right.clone().multiplyScalar(latAcc);
+    spinVec = new V3(rand(-6, 6), (e.curveSide || 1) * -18, (e.curveSide || 1) * 14);
+  } else if (style === 'lead') {
+    T = rand(1.00, 1.55);
+    target = _b.copy(headPos).addScaledVector(playerVel, T * rand(0.30, 0.65)).add(_c.set(rand(-0.18, 0.18), rand(-0.14, 0.08), rand(-0.08, 0.08)));
+  } else {
+    T = rand(1.15, 1.95);
+    target = _b.copy(headPos).add(_c.set(rand(-0.34, 0.34), rand(-0.18, 0.16), rand(-0.08, 0.08)));
+  }
+
   const v = new V3().subVectors(target, from).divideScalar(T);
   v.y += 0.5 * G * T;
-  spawnTomato(from, v, 'enemy');
-  sfx.whoosh(0.25);
+  if (curveAcc) v.addScaledVector(curveAcc, -0.5 * T);
+  const tom = spawnTomato(from, v, 'enemy', 0, curveAcc);
+  if (spinVec) tom.spin.copy(spinVec);
+  sfx.whoosh(style === 'fastball' ? 0.42 : style === 'lob' ? 0.16 : 0.28);
 }
 function updateEnemy(e, dt) {
   const b = e.body;
   if (state !== 'playing' && e.state !== 'hit' && e.state !== 'hidden') { e.state = 'duck'; }
+  if (e.state === 'rising' || e.state === 'aim' || e.state === 'linger') {
+    e.root.lookAt(headPos.x, 0, headPos.z);
+  }
   switch (e.state) {
     case 'hidden':
       b.position.y += (HIDE_Y - b.position.y) * Math.min(1, dt * 8);
+      b.position.x += (0 - b.position.x) * Math.min(1, dt * 8);
       if (state === 'playing') {
         e.t -= dt;
         if (e.t <= 0) {
-          if (activeCount() < maxActive()) { e.state = 'rising'; e.t = 0.35; e.handTomato.visible = true; e.faceSplat.visible = false; }
-          else e.t = rand(0.3, 0.8);
+          if (activeCount() < maxActive()) {
+            e.state = 'rising'; e.t = 0.35;
+            e.handTomato.visible = true; e.faceSplat.visible = false;
+            e.throwStyle = pickThrowStyle();
+            e.curveSide = Math.random() < 0.5 ? -1 : 1;
+            e.peekX = rand(-0.32, 0.32);
+          } else e.t = rand(0.3, 0.8);
         }
       }
       break;
     case 'rising':
-      e.t -= dt; b.position.y = UP_Y + (HIDE_Y - UP_Y) * clamp(e.t / 0.35, 0, 1);
-      if (e.t <= 0) { e.state = 'aim'; e.t = windupTime(); }
+      e.t -= dt;
+      b.position.y = UP_Y + (HIDE_Y - UP_Y) * clamp(e.t / 0.35, 0, 1);
+      b.position.x += (e.peekX - b.position.x) * Math.min(1, dt * 10);
+      if (e.t <= 0) {
+        e.state = 'aim';
+        e.t = windupTime() * (e.throwStyle === 'fastball' ? 0.78 : e.throwStyle === 'lob' ? 1.15 : 1.0);
+      }
       break;
-    case 'aim':
-      e.t -= dt; e.arm.rotation.x += (-1.5 - e.arm.rotation.x) * Math.min(1, dt * 10);
+    case 'aim': {
+      e.t -= dt;
+      const aimX = e.throwStyle === 'lob' ? -2.05 : e.throwStyle === 'fastball' ? -1.25 : -1.5;
+      const aimZ = e.throwStyle === 'curve' ? e.curveSide * 0.45 : 0;
+      e.arm.rotation.x += (aimX - e.arm.rotation.x) * Math.min(1, dt * 10);
+      e.arm.rotation.z += (aimZ - e.arm.rotation.z) * Math.min(1, dt * 10);
       if (e.t <= 0) { enemyThrow(e); e.state = 'throw'; e.t = 0.22; }
       break;
+    }
     case 'throw':
       e.t -= dt; e.arm.rotation.x += (1.1 - e.arm.rotation.x) * Math.min(1, dt * 18);
+      e.arm.rotation.z *= 0.85;
       if (e.t <= 0) { e.state = 'linger'; e.t = rand(0.5, 1.2); }
       break;
     case 'linger':
@@ -435,11 +606,12 @@ function updateEnemy(e, dt) {
       break;
     case 'duck':
       b.position.y += (HIDE_Y - b.position.y) * Math.min(1, dt * 10);
-      e.arm.rotation.x *= 0.9;
+      e.arm.rotation.x *= 0.9; e.arm.rotation.z *= 0.9;
       if (b.position.y < HIDE_Y + 0.05) { e.state = 'hidden'; e.t = hiddenTime(); }
       break;
     case 'hit':
       e.t -= dt; b.rotation.x = Math.max(b.rotation.x - dt * 3, -0.6);
+      e.arm.rotation.z = 0;
       if (e.t < 0.5) b.position.y += (HIDE_Y - b.position.y) * Math.min(1, dt * 6);
       if (e.t <= 0) { e.state = 'hidden'; e.t = rand(2.5, 4.5); b.rotation.x = 0; e.arm.rotation.x = 0; }
       break;
@@ -480,8 +652,8 @@ function sampleBat(bt) {
 
 const hands = [];
 for (let i = 0; i < 2; i++) {
-  const controller = renderer.xr.getController(i); player.add(controller);
-  const grip = renderer.xr.getControllerGrip(i); player.add(grip);
+  const controller = renderer.xr.getController(i); vrTurnRig.add(controller);
+  const grip = renderer.xr.getControllerGrip(i); vrTurnRig.add(grip);
   const glove = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), lam(0xf4f4f4)); glove.scale.set(1, 0.85, 1.3); grip.add(glove);
   const bat = makeBat(); grip.add(bat);
   const held = makeTomatoMesh(); held.position.set(0, 0.01, -0.075); grip.add(held);
@@ -588,7 +760,7 @@ function tryBat(t, bt, dt) {
     t.obj.position.copy(C).addScaledVector(N, BAT_HIT_R + TOMATO_R + 0.01);
     t.prev.copy(t.obj.position);
     const wasEnemy = t.owner === 'enemy';
-    t.owner = 'player'; t.batted = true; t.noBatUntil = now + 0.25; t.age = 0;
+    t.owner = 'player'; t.batted = true; t.curve.set(0, 0, 0); t.noBatUntil = now + 0.25; t.age = 0;
     sfx.crack(); burst(t.obj.position, 5, 1.2);
     if (bt.hand) buzz(bt.hand, 1.0, 70);
     if (wasEnemy && state === 'playing') { score += 25; popup('+25', t.obj.position.clone().add(new V3(0, 0.3, 0)), '#ffffff'); }
@@ -617,6 +789,7 @@ function updateTomatoes(dt) {
     if (!t.alive) continue;
     const pos = t.obj.position;
     t.prev.copy(pos);
+    t.vel.addScaledVector(t.curve, dt);
     t.vel.y -= G * dt; pos.addScaledVector(t.vel, dt); t.age += dt;
     t.obj.rotation.x += t.spin.x * dt; t.obj.rotation.y += t.spin.y * dt; t.obj.rotation.z += t.spin.z * dt;
 
@@ -626,8 +799,8 @@ function updateTomatoes(dt) {
     if (t.owner === 'enemy' && segPointDist(headPos, t.prev, pos) < HEAD_HIT_R + TOMATO_R) { playerHit(); killTomato(t); continue; }
 
     // ¿le pegó al cartel?
-    if (sign.visible && t.owner === 'player' && t.prev.z > SIGN_Z && pos.z <= SIGN_Z) {
-      const k = (t.prev.z - SIGN_Z) / (t.prev.z - pos.z);
+    if (sign.visible && t.owner === 'player' && ((t.prev.z > SIGN_Z && pos.z <= SIGN_Z) || (t.prev.z < SIGN_Z && pos.z >= SIGN_Z))) {
+      const k = Math.abs(t.prev.z - pos.z) > 1e-6 ? (t.prev.z - SIGN_Z) / (t.prev.z - pos.z) : 0.5;
       lp.lerpVectors(t.prev, pos, k);
       if (Math.abs(lp.x) < SIGN_W / 2 && Math.abs(lp.y - SIGN_Y) < SIGN_H / 2) {
         lp.z = SIGN_Z + 0.02; splatAt(lp); killTomato(t); startGame(); continue;
@@ -694,26 +867,121 @@ function endGame() {
   sfx.end();
 }
 
-// ================== ENTRADA EN PC ==================
+// ================== ENTRADA EN PC, TÁCTIL Y LOCOMOCIÓN VR ==================
 let yaw = 0, pitch = 0;
+const moveKeys = { w: false, s: false, a: false, d: false, shift: false };
+let touchSprint = false, vrSprint = false, vrSprintPrev = false;
+const touchVec = { x: 0, y: 0, id: null };
+const _moveFwd = new V3(), _moveRgt = new V3();
+
+function readStickAxes(gp) {
+  if (!gp || !gp.axes) return { x: 0, y: 0 };
+  const tx = gp.axes[0] || 0, ty = gp.axes[1] || 0;
+  const sx = gp.axes.length >= 4 ? gp.axes[2] || 0 : 0;
+  const sy = gp.axes.length >= 4 ? gp.axes[3] || 0 : 0;
+  return (sx * sx + sy * sy) >= (tx * tx + ty * ty) ? { x: sx, y: sy } : { x: tx, y: ty };
+}
+
+function updateVrLocomotion(dt) {
+  const s = renderer.xr.getSession();
+  if (!s) return;
+  let moveX = 0, moveY = 0, lookX = 0, lookY = 0;
+  let leftStickClick = false;
+  const activeWithGp = [...s.inputSources].filter(src => !src.hand && src.gamepad);
+  for (const src of activeWithGp) {
+    const { x, y } = readStickAxes(src.gamepad);
+    const h = src.handedness || 'none';
+    if (h === 'right') {
+      if (Math.abs(x) > 0.10) lookX += x;
+      if (Math.abs(y) > 0.10) lookY += y;
+    } else {
+      if (Math.abs(x) > 0.16) moveX += x;
+      if (Math.abs(y) > 0.16) moveY += y;
+      if (src.gamepad.buttons?.[3]?.pressed) leftStickClick = true;
+    }
+  }
+  const effLookY = Math.abs(lookX) > 0.45 && Math.abs(lookY) < 0.25 ? 0 : lookY;
+  const sx = shapeLookAxis(lookX), sy = shapeLookAxis(effLookY);
+  if (sx !== 0 || sy !== 0) {
+    const prevOff = getHeadOffsetXZ(vrYaw);
+    vrYaw -= sx * 2.7 * dt;
+    const nextOff = getHeadOffsetXZ(vrYaw);
+    player.position.x += prevOff.x - nextOff.x;
+    player.position.z += prevOff.z - nextOff.z;
+    vrPitch = clamp(vrPitch - sy * 1.9 * dt, -1.12, 1.12);
+    syncVrTurnRig();
+    player.updateMatrixWorld(true);
+  }
+  const rawMag = Math.hypot(moveX, moveY);
+  if (leftStickClick && !vrSprintPrev && rawMag > 0.25) vrSprint = !vrSprint;
+  vrSprintPrev = leftStickClick;
+  if (rawMag <= 0.18) vrSprint = false;
+  if (rawMag > 0.01) {
+    if (rawMag > 1) { moveX /= rawMag; moveY /= rawMag; }
+    const spd = (vrSprint ? 5.8 : 3.5) * dt;
+    camera.getWorldDirection(_moveFwd);
+    _moveFwd.y = 0;
+    if (_moveFwd.lengthSq() < 1e-4) _moveFwd.set(0, 0, -1); else _moveFwd.normalize();
+    _moveRgt.set(-_moveFwd.z, 0, _moveFwd.x);
+    movePlayerXZ((_moveRgt.x * moveX - _moveFwd.x * moveY) * spd, (_moveRgt.z * moveX - _moveFwd.z * moveY) * spd);
+  }
+}
+
 renderer.domElement.addEventListener('mousemove', (e) => {
   yaw = -(e.clientX / innerWidth - 0.5) * 1.8; pitch = -(e.clientY / innerHeight - 0.5) * 1.0;
 });
+function pcThrow() {
+  const dir = new V3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
+  const from = new V3(-0.15, -0.15, -0.3).applyMatrix4(camera.matrixWorld);
+  spawnTomato(from, dir.multiplyScalar(15).add(new V3(0, 2.2, 0)), 'player', 0.15);
+  sfx.whoosh(0.6);
+}
 renderer.domElement.addEventListener('mousedown', (e) => {
   if (renderer.xr.isPresenting) return;
   initAudio();
-  if (e.button === 0) {
-    const dir = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
-    const from = new V3(-0.15, -0.15, -0.3).applyMatrix4(camera.matrixWorld);
-    spawnTomato(from, dir.multiplyScalar(15).add(new V3(0, 2.2, 0)), 'player', 0.15);
-    sfx.whoosh(0.6);
-  } else if (e.button === 2) deskSwing();
+  if (e.button === 0) pcThrow();
+  else if (e.button === 2) deskSwing();
 });
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('keydown', (e) => {
-  if (e.code === 'KeyF') deskSwing();
-  if (e.code === 'Space') { initAudio(); if (state !== 'playing') startGame(); }
+  const k = e.code;
+  if (k === 'KeyW' || k === 'ArrowUp') moveKeys.w = true;
+  if (k === 'KeyS' || k === 'ArrowDown') moveKeys.s = true;
+  if (k === 'KeyA' || k === 'ArrowLeft') moveKeys.a = true;
+  if (k === 'KeyD' || k === 'ArrowRight') moveKeys.d = true;
+  if (k === 'ShiftLeft' || k === 'ShiftRight') moveKeys.shift = true;
+  if (k === 'KeyF') deskSwing();
+  if (k === 'Space') { initAudio(); if (state !== 'playing') startGame(); }
 });
+addEventListener('keyup', (e) => {
+  const k = e.code;
+  if (k === 'KeyW' || k === 'ArrowUp') moveKeys.w = false;
+  if (k === 'KeyS' || k === 'ArrowDown') moveKeys.s = false;
+  if (k === 'KeyA' || k === 'ArrowLeft') moveKeys.a = false;
+  if (k === 'KeyD' || k === 'ArrowRight') moveKeys.d = false;
+  if (k === 'ShiftLeft' || k === 'ShiftRight') moveKeys.shift = false;
+});
+window.addEventListener('touchstart', () => document.body.classList.add('touch-on'), { once: true, passive: true });
+const tPad = document.getElementById('tPad'), tKnob = document.getElementById('tKnob');
+function updateTouchPad(e) {
+  const r = tPad.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, maxR = r.width * 0.36;
+  let dx = e.clientX - cx, dy = e.clientY - cy, d = Math.hypot(dx, dy);
+  if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+  touchVec.x = dx / maxR; touchVec.y = dy / maxR;
+  tKnob.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`;
+}
+const endTouchPad = (e) => {
+  if (e.pointerId === touchVec.id) {
+    touchVec.id = null; touchVec.x = 0; touchVec.y = 0; tKnob.style.transform = 'translate(0px,0px)';
+  }
+};
+tPad.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); touchVec.id = e.pointerId; tPad.setPointerCapture?.(e.pointerId); updateTouchPad(e); });
+tPad.addEventListener('pointermove', (e) => { if (e.pointerId === touchVec.id) updateTouchPad(e); });
+tPad.addEventListener('pointerup', endTouchPad); tPad.addEventListener('pointercancel', endTouchPad);
+const tSprintBtn = document.getElementById('tSprint');
+tSprintBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); touchSprint = !touchSprint; tSprintBtn.classList.toggle('on', touchSprint); });
+document.getElementById('tThrow').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); initAudio(); pcThrow(); });
+document.getElementById('tBat').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); initAudio(); deskSwing(); });
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
 });
@@ -732,9 +1000,12 @@ async function setupVR() {
     try {
       const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
       xrSession = s; await renderer.xr.setSession(s);
+      document.body.classList.add('in-xr');
       vrBtn.textContent = 'SALIR DE VR';
       s.addEventListener('end', () => {
-        xrSession = null; vrBtn.textContent = 'ENTRAR A VR';
+        xrSession = null; document.body.classList.remove('in-xr'); vrBtn.textContent = 'ENTRAR A VR';
+        vrYaw = 0; vrPitch = 0; lastHeadLocalYaw = 0; lastXrFrame = null; lastRefSpace = null;
+        syncVrTurnRig(); player.position.set(0, 0, 0);
         camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0); camera.updateMatrixWorld();
       });
     } catch (e) { vrBtn.textContent = 'No se pudo entrar a VR: ' + e.message; }
@@ -746,15 +1017,37 @@ setupVR();
 drawSign('menu');
 const clock = new THREE.Clock();
 let paused = false;
-function frame(dtForced) {
+function frame(dtForced, xrFrame = null) {
   const dt = dtForced ?? Math.min(clock.getDelta(), 0.05);
   now += dt;
   const xr = renderer.xr.isPresenting;
 
-  if (xr) renderer.xr.updateCamera(camera);       // pose de la cabeza de ESTE cuadro
-  else { camera.rotation.set(pitch, yaw, 0, 'YXZ'); }
+  if (xr) {
+    lastXrFrame = xrFrame || null;
+    lastRefSpace = renderer.xr.getReferenceSpace?.() || null;
+    renderer.xr.updateCamera(camera);       // pose de la cabeza de ESTE cuadro
+    updateVrLocomotion(dt);
+    syncVrTurnRig();
+    player.updateMatrixWorld(true);
+  } else {
+    let mx = (moveKeys.d ? 1 : 0) - (moveKeys.a ? 1 : 0) + touchVec.x;
+    let my = (moveKeys.s ? 1 : 0) - (moveKeys.w ? 1 : 0) + touchVec.y;
+    const mag = Math.hypot(mx, my);
+    if (mag > 1) { mx /= mag; my /= mag; }
+    if (mag > 0.05) {
+      const spd = ((moveKeys.shift || touchSprint) ? 6.0 : 3.6) * dt, sy = Math.sin(yaw), cy = Math.cos(yaw);
+      movePlayerXZ((cy * mx + sy * my) * spd, (-sy * mx + cy * my) * spd);
+    }
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  }
   scene.updateMatrixWorld();
+  prevHeadPos.copy(headPos);
   camera.getWorldPosition(headPos);
+  if (dt > 0.001) {
+    _c.subVectors(headPos, prevHeadPos).divideScalar(dt);
+    if (_c.length() > 6) _c.setLength(6);
+    playerVel.lerp(_c, Math.min(1, dt * 8));
+  }
 
   deskPivot.visible = !xr;
   document.getElementById('cross').style.display = xr ? 'none' : 'block';
@@ -779,10 +1072,10 @@ function frame(dtForced) {
   drawHUD();
   renderer.render(scene, camera);
 }
-renderer.setAnimationLoop(() => { if (!paused) frame(); });
+renderer.setAnimationLoop((_, xrFrame) => { if (!paused) frame(undefined, xrFrame); });
 
 // para pruebas desde la consola
-window.__juego = { get state() { return state; }, get score() { return score; }, get lives() { return lives; }, spawnTomato, startGame, deskSwing, enemies, headPos, V3, frame, scene, camera, pause(v) { paused = v; } };
+window.__juego = { get state() { return state; }, get score() { return score; }, get lives() { return lives; }, spawnTomato, startGame, deskSwing, enemies, headPos, player, movePlayerXZ, enemyThrow, V3, frame, scene, camera, pause(v) { paused = v; } };
 </script>
 </body>
 </html>
