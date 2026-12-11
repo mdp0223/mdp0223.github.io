@@ -192,6 +192,20 @@
       background: #0d9488;
       border-color: #2dd4bf;
     }
+    .qr-btn.active {
+      background: rgba(111, 155, 255, 0.22);
+      border-color: var(--accent);
+      color: #dbeafe;
+    }
+    .quest-adb-panel[hidden] {
+      display: none;
+    }
+    .quest-adb-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
     .qr-btn:hover, .qr-select:hover {
       border-color: var(--accent);
     }
@@ -745,8 +759,41 @@
     .badge.portal { color: var(--mr); }
     .badge.game { color: var(--vr); }
     .badge.store { color: var(--ai); }
+    .badge.dev { color: #38bdf8; }
     .badge.other { color: var(--muted); }
     .badge.custom { color: var(--accent); }
+    .links-results-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .links-group-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 18px 0 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .links-group-heading:first-child {
+      margin-top: 2px;
+    }
+    .links-group-count {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+    }
     .link-card-actions {
       display: flex;
       flex-direction: column;
@@ -856,6 +903,7 @@
             <option value="https://mdp0223.github.io/">GitHub Pages</option>
           </select>
           <button id="btn-tunnel" class="qr-btn tunnel-on" type="button" hidden>🌐 Prender túnel Quest (HTTPS)</button>
+          <button id="btn-iwer-toggle" class="qr-btn" type="button" hidden aria-pressed="false">🧪 Emular Quest 3 en PC (IWER)</button>
           <button id="btn-qr-big" class="qr-btn primary" type="button">🔍 Ampliar QR</button>
           <a id="btn-meta-quest" class="qr-btn meta" href="https://www.oculus.com/open_url/?url=https%3A%2F%2Fmdp0223.github.io%2F" target="_blank" rel="noopener noreferrer">🥽 Enviar a Meta Quest</a>
           <button id="btn-qr-copy" class="qr-btn" type="button">📋 Copiar</button>
@@ -880,6 +928,25 @@
         <button id="btn-map-reset" class="qr-btn tunnel-off" type="button" hidden>✕ Mapa defecto</button>
       </div>
       <p id="hub-map-status" class="qr-tip">Elegí un escaneo de <code>/shared/maps/</code> o cargá un <code>.glb</code>/<code>.splat</code> de prueba sin recompilar. Todos los juegos abrirán ese lugar real.</p>
+    </section>
+
+    <!-- Control rápido Meta Quest 3 por ADB (solo visible en Hub local de PC) -->
+    <section id="quest-adb-panel" class="map-panel quest-adb-panel" aria-label="Control Quest 3 por ADB" hidden>
+      <div class="map-panel-head">
+        <h2>🎛️ Control Quest 3 (ADB)</h2>
+        <span id="quest-adb-status" class="qr-status warn">Verificando Quest 3…</span>
+      </div>
+      <div class="quest-adb-presets">
+        <button class="qr-btn" type="button" data-quest-preset="balanced">⚖️ Balanced 90Hz</button>
+        <button class="qr-btn" type="button" data-quest-preset="cinema">🎬 Cinema 60Hz</button>
+        <button class="qr-btn" type="button" data-quest-preset="ultra">💎 Ultra</button>
+        <button class="qr-btn" type="button" data-quest-preset="120hz">⚡ 120Hz</button>
+        <button class="qr-btn" type="button" data-quest-preset="webxr">🕸️ WebXR</button>
+        <button class="qr-btn" type="button" data-quest-preset="reset">↩️ Reset</button>
+        <button id="btn-quest-dns" class="qr-btn" type="button" aria-pressed="false">🛡️ AdGuard DNS</button>
+        <button id="btn-quest-refresh" class="qr-btn" type="button" title="Actualizar estado ADB">🔄</button>
+      </div>
+      <p id="quest-adb-tip" class="qr-tip">Aplicá presets gráficos, modo 60 Hz sin judder para video/streaming o Private DNS sin anuncios directo desde tu PC.</p>
     </section>
 
     <section class="grid" aria-label="Juegos en desarrollo">
@@ -1090,7 +1157,11 @@
                   </label>
                   <label class="cat-radio-option">
                     <input type="radio" name="category" value="store">
-                    <span>📦 Tienda / Apps</span>
+                    <span>📦 Ports / Apps</span>
+                  </label>
+                  <label class="cat-radio-option">
+                    <input type="radio" name="category" value="dev">
+                    <span>🛠️ Dev &amp; XR</span>
                   </label>
                   <label class="cat-radio-option">
                     <input type="radio" name="category" value="other">
@@ -1138,12 +1209,18 @@
             </search>
             <div id="links-cat-filters" class="cat-filter-row" role="group" aria-label="Filtrar por categoría">
               <button type="button" class="filter-pill" data-cat="all" aria-pressed="true">Todos</button>
+              <button type="button" class="filter-pill" data-cat="game" aria-pressed="false">🎮 Juegos</button>
+              <button type="button" class="filter-pill" data-cat="portal" aria-pressed="false">🌐 Portales</button>
               <button type="button" class="filter-pill" data-cat="itch" aria-pressed="false">🏷️ Itch.io</button>
-              <button type="button" class="filter-pill" data-cat="portal" aria-pressed="false">🌐 Portales WebXR</button>
-              <button type="button" class="filter-pill" data-cat="game" aria-pressed="false">🎮 Juegos VR/XR</button>
-              <button type="button" class="filter-pill" data-cat="store" aria-pressed="false">📦 Tiendas / Apps</button>
+              <button type="button" class="filter-pill" data-cat="store" aria-pressed="false">📦 Ports / Apps</button>
+              <button type="button" class="filter-pill" data-cat="dev" aria-pressed="false">🛠️ Dev &amp; XR</button>
               <button type="button" class="filter-pill" data-cat="other" aria-pressed="false">🔗 Otros</button>
             </div>
+          </div>
+
+          <div id="links-results-bar" class="links-results-bar" hidden>
+            <span id="links-results-summary"></span>
+            <button id="btn-links-clear-filter" class="qr-btn" type="button">✕ Limpiar filtro</button>
           </div>
 
           <div id="links-list" class="grid" aria-label="Páginas y juegos VR y XR"></div>
@@ -1205,6 +1282,12 @@
       const btnMetaQuest = document.getElementById('btn-meta-quest');
       const btnModalMetaQuest = document.getElementById('btn-modal-meta-quest');
       const btnTunnel = document.getElementById('btn-tunnel');
+      const btnIwerToggle = document.getElementById('btn-iwer-toggle');
+      const questAdbPanel = document.getElementById('quest-adb-panel');
+      const questAdbStatus = document.getElementById('quest-adb-status');
+      const questAdbTip = document.getElementById('quest-adb-tip');
+      const btnQuestDns = document.getElementById('btn-quest-dns');
+      const btnQuestRefresh = document.getElementById('btn-quest-refresh');
       const hubMapSelect = document.getElementById('hub-map-select');
       const hubMapFile = document.getElementById('hub-map-file');
       const btnMapUpload = document.getElementById('btn-map-upload');
@@ -1213,6 +1296,7 @@
       const hubMapStatus = document.getElementById('hub-map-status');
       const hubMapCount = document.getElementById('hub-map-count');
       const MAP_STORAGE_KEY = 'vr_hub_selected_map';
+      const IWER_STORAGE_KEY = 'vr_hub_iwer_emulate';
       const LOCAL_MAP_ID = '__local_file__';
 
       const gameCards = Array.from(document.querySelectorAll('#panel-games a.card[href]'));
@@ -1224,15 +1308,38 @@
         return (hubMapSelect?.value || '').trim();
       }
 
+      function isIwerEnabled() {
+        if (!hubInfo?.canControl) return false;
+        try { return localStorage.getItem(IWER_STORAGE_KEY) === '1'; } catch { return false; }
+      }
+
+      function syncIwerButton() {
+        if (!btnIwerToggle) return;
+        if (!hubInfo?.canControl) {
+          btnIwerToggle.hidden = true;
+          return;
+        }
+        const active = isIwerEnabled();
+        btnIwerToggle.hidden = false;
+        btnIwerToggle.classList.toggle('active', active);
+        btnIwerToggle.setAttribute('aria-pressed', String(active));
+        btnIwerToggle.textContent = active ? '🧪 IWER activo en PC' : '🧪 Emular Quest 3 en PC (IWER)';
+      }
+
       function applyMapSelectionToLinks() {
         const mapId = getActiveMapId();
+        const emulate = isIwerEnabled();
         try {
           if (mapId) localStorage.setItem(MAP_STORAGE_KEY, mapId);
           else localStorage.removeItem(MAP_STORAGE_KEY);
         } catch {}
         for (const card of gameCards) {
           const base = card.dataset.baseHref || card.getAttribute('href');
-          card.setAttribute('href', mapId ? `${base}?map=${encodeURIComponent(mapId)}` : base);
+          const qs = new URLSearchParams();
+          if (mapId) qs.set('map', mapId);
+          if (emulate) qs.set('emulate', '1');
+          const query = qs.toString();
+          card.setAttribute('href', query ? `${base}?${query}` : base);
         }
         if (btnMapReset) btnMapReset.hidden = !mapId;
         refreshQR();
@@ -1405,6 +1512,82 @@
         }
       }
 
+      let questDnsActive = false;
+      let questStatusLoaded = false;
+
+      async function refreshQuestAdbStatus() {
+        if (!hubInfo?.canControl || !questAdbPanel) return;
+        questAdbPanel.hidden = false;
+        try {
+          const res = await fetch('/__hub/quest/status', { cache: 'no-store' });
+          const st = await res.json();
+          if (st.online) {
+            const hz = st.props?.['debug.oculus.refreshRate'] || 'stock';
+            const bat = st.battery !== null && st.battery !== undefined ? `${st.battery}%` : 'N/D';
+            questAdbStatus.textContent = `🟢 ${st.model || 'Quest 3'} (${st.transport?.toUpperCase() || 'ADB'}) · ${bat} · ${hz} Hz`;
+            questAdbStatus.className = 'qr-status';
+            questDnsActive = st.settings?.private_dns_mode === 'hostname' && /adguard/i.test(st.settings?.private_dns_specifier || '');
+            if (btnQuestDns) {
+              btnQuestDns.classList.toggle('active', questDnsActive);
+              btnQuestDns.setAttribute('aria-pressed', String(questDnsActive));
+              btnQuestDns.textContent = questDnsActive ? '🛡️ AdGuard DNS ON' : '🛡️ AdGuard DNS';
+            }
+          } else {
+            questAdbStatus.textContent = `⚪ ${st.message || 'Quest 3 apagado / desconectado'}`;
+            questAdbStatus.className = 'qr-status warn';
+          }
+        } catch {
+          questAdbStatus.textContent = '⚪ Sin respuesta ADB local';
+          questAdbStatus.className = 'qr-status warn';
+        }
+      }
+
+      async function applyQuestPresetFromHub(preset, flags = {}) {
+        if (!hubInfo?.canControl) return;
+        if (questAdbTip) questAdbTip.textContent = `Aplicando ${preset} al Quest 3…`;
+        try {
+          const res = await fetch('/__hub/quest/tune', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ preset, flags })
+          });
+          const data = await res.json();
+          if (data.ok) {
+            if (questAdbTip) questAdbTip.textContent = `✅ Aplicado "${preset}"${data.presetLabel ? `: ${data.presetLabel}` : ''}.`;
+            await refreshQuestAdbStatus();
+          } else {
+            if (questAdbTip) questAdbTip.textContent = `⚠️ ${data.error || 'No se pudo aplicar (¿Quest apagado?)'}`;
+          }
+        } catch {
+          if (questAdbTip) questAdbTip.textContent = '❌ Error comunicando con el Hub local.';
+        }
+      }
+
+      if (btnIwerToggle) {
+        btnIwerToggle.addEventListener('click', () => {
+          const next = !isIwerEnabled();
+          try { localStorage.setItem(IWER_STORAGE_KEY, next ? '1' : '0'); } catch {}
+          syncIwerButton();
+          applyMapSelectionToLinks();
+        });
+      }
+
+      if (questAdbPanel) {
+        questAdbPanel.querySelectorAll('[data-quest-preset]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            applyQuestPresetFromHub(btn.getAttribute('data-quest-preset'));
+          });
+        });
+      }
+      if (btnQuestDns) {
+        btnQuestDns.addEventListener('click', () => {
+          applyQuestPresetFromHub('status', questDnsActive ? { resetDns: true } : { adblockDns: true });
+        });
+      }
+      if (btnQuestRefresh) {
+        btnQuestRefresh.addEventListener('click', () => refreshQuestAdbStatus());
+      }
+
       async function pollHubInfo() {
         clearTimeout(pollTimer);
         try {
@@ -1413,8 +1596,13 @@
           hubInfo = await res.json();
           envPill.hidden = false;
           populateOriginOptions();
-          refreshQR();
+          syncIwerButton();
+          applyMapSelectionToLinks();
           updateLinksStorageStatus();
+          if (hubInfo.canControl && !questStatusLoaded) {
+            questStatusLoaded = true;
+            refreshQuestAdbStatus();
+          }
           if (hubInfo.tunnelStatus === 'starting' && !hubInfo.tunnelUrl) {
             pollTimer = setTimeout(pollHubInfo, 900);
           }
@@ -1738,12 +1926,20 @@
       // --- VR / XR Links Library ---
       const DEFAULT_LINKS = [
         {
-          id: 'vivido-webxr-games',
-          title: 'WebXR Games (Vivido Design)',
-          url: 'https://vivido-design.itch.io/webxr-games',
-          category: 'itch',
-          icon: '🕹️',
-          description: 'Colección de juegos WebXR en itch.io listos para jugar directo desde el navegador del Quest.'
+          id: 'moonrider',
+          title: 'Moon Rider',
+          url: 'https://moonrider.xyz/',
+          category: 'game',
+          icon: '🎵',
+          description: 'Clásico juego rítmico WebXR estilo Beat Saber con cientos de canciones directo en el navegador.'
+        },
+        {
+          id: 'brushworkvr',
+          title: 'Brushwork VR',
+          url: 'https://brushworkvr.com/',
+          category: 'game',
+          icon: '🎨',
+          description: 'Simulador gratuito de pintura y dibujo en realidad virtual desde el navegador del Quest.'
         },
         {
           id: 'vivido-dodgevr',
@@ -1752,30 +1948,6 @@
           category: 'game',
           icon: '⚡',
           description: 'Juego WebXR arcade de esquive en realidad virtual publicado en itch.io.'
-        },
-        {
-          id: 'itch-quest-vr',
-          title: 'Itch.io — Oculus Quest + VR',
-          url: 'https://itch.io/games/tag-oculus-quest/tag-virtual-reality',
-          category: 'itch',
-          icon: '🏷️',
-          description: 'Catálogo de juegos indie etiquetados para Oculus Quest y realidad virtual en itch.io.'
-        },
-        {
-          id: 'itch-my-collections',
-          title: 'Itch.io — Mis colecciones',
-          url: 'https://itch.io/my-collections',
-          category: 'itch',
-          icon: '📚',
-          description: 'Acceso directo a tus colecciones guardadas en itch.io.'
-        },
-        {
-          id: 'itch-webxr',
-          title: 'Itch.io — Tag WebXR',
-          url: 'https://itch.io/games/tag-webxr',
-          category: 'itch',
-          icon: '🌐',
-          description: 'Juegos y experimentos WebXR jugables en navegador sin instalar APK.'
         },
         {
           id: 'heyvr',
@@ -1799,23 +1971,7 @@
           url: 'https://nxtwebxr.com/',
           category: 'portal',
           icon: '✨',
-          description: 'Catálogo moderno con filtros por género para descubrir juegos WebXR.'
-        },
-        {
-          id: 'sidequest-webxr',
-          title: 'SideQuest — WebXR & Indie',
-          url: 'https://sidequestvr.com/apps/webxr',
-          category: 'store',
-          icon: '📦',
-          description: 'Sección WebXR del mayor directorio indie para Meta Quest (además de apps sideload).'
-        },
-        {
-          id: 'viverse',
-          title: 'VIVERSE (HTC)',
-          url: 'https://www.viverse.com/',
-          category: 'portal',
-          icon: '🌌',
-          description: 'Mundos inmersivos, experiencias narrativas y juegos 3D/WebXR en navegador.'
+          description: 'Catálogo moderno con filtros por género para descubrir experiencias y juegos WebXR.'
         },
         {
           id: 'xrguide',
@@ -1826,20 +1982,12 @@
           description: 'Guía curada de experiencias WebXR, arte espacial y aplicaciones inmersivas.'
         },
         {
-          id: 'moonrider',
-          title: 'Moon Rider',
-          url: 'https://moonrider.xyz/',
-          category: 'game',
-          icon: '🎵',
-          description: 'Clásico juego rítmico WebXR estilo Beat Saber con cientos de canciones en el navegador.'
-        },
-        {
-          id: 'brushworkvr',
-          title: 'Brushwork VR',
-          url: 'https://brushworkvr.com/',
-          category: 'game',
-          icon: '🎨',
-          description: 'Simulador gratuito de pintura en realidad virtual directo en WebXR.'
+          id: 'viverse',
+          title: 'VIVERSE (HTC)',
+          url: 'https://www.viverse.com/',
+          category: 'portal',
+          icon: '🌌',
+          description: 'Mundos inmersivos, experiencias narrativas y juegos 3D/WebXR en navegador.'
         },
         {
           id: 'js13kgames-webxr',
@@ -1848,15 +1996,113 @@
           category: 'portal',
           icon: '🧩',
           description: 'Juegos WebXR minimalistas de hasta 13 KB hechos para la competencia anual js13kGames.'
+        },
+        {
+          id: 'vivido-webxr-games',
+          title: 'WebXR Games (Vivido Design)',
+          url: 'https://vivido-design.itch.io/webxr-games',
+          category: 'itch',
+          icon: '🕹️',
+          description: 'Colección de juegos WebXR en itch.io listos para jugar directo desde el navegador del Quest.'
+        },
+        {
+          id: 'itch-quest-vr',
+          title: 'Itch.io — Oculus Quest + VR',
+          url: 'https://itch.io/games/tag-oculus-quest/tag-virtual-reality',
+          category: 'itch',
+          icon: '🏷️',
+          description: 'Catálogo de juegos indie etiquetados para Oculus Quest y realidad virtual en itch.io.'
+        },
+        {
+          id: 'itch-webxr',
+          title: 'Itch.io — Tag WebXR',
+          url: 'https://itch.io/games/tag-webxr',
+          category: 'itch',
+          icon: '🌐',
+          description: 'Juegos y experimentos WebXR jugables en navegador sin instalar APK.'
+        },
+        {
+          id: 'itch-my-collections',
+          title: 'Itch.io — Mis colecciones',
+          url: 'https://itch.io/my-collections',
+          category: 'itch',
+          icon: '📚',
+          description: 'Acceso directo a tus colecciones guardadas en itch.io.'
+        },
+        {
+          id: 'sidequest-webxr',
+          title: 'SideQuest — WebXR & Indie',
+          url: 'https://sidequestvr.com/apps/webxr',
+          category: 'store',
+          icon: '📦',
+          description: 'Sección WebXR e indie del mayor directorio de sideload para Meta Quest.'
+        },
+        {
+          id: 'questports',
+          title: 'QuestPorts (Ports Standalone Quest 3)',
+          url: 'https://questports.com/',
+          category: 'store',
+          icon: '🎮',
+          description: 'Directorio práctico de ports nativos, emuladores y mods VR con instalador WebUSB.'
+        },
+        {
+          id: 'vr4all-standalone',
+          title: 'VR4ALL Standalone (GitHub)',
+          url: 'https://github.com/vr4all-standalone/vr4all-standalone',
+          category: 'store',
+          icon: '🧰',
+          description: 'Gestor de escritorio Windows para instalar y actualizar ports standalone por USB.'
+        },
+        {
+          id: 'retroarch',
+          title: 'RetroArch (Libretro)',
+          url: 'https://www.retroarch.com/',
+          category: 'store',
+          icon: '👾',
+          description: 'Frontend multi-consola (SNES, GBA, PS1, Arcade) para Android 64-bit y servidor local.'
+        },
+        {
+          id: 'meta-horizon-dev',
+          title: 'Meta Horizon Developers',
+          url: 'https://developers.meta.com/horizon/',
+          category: 'dev',
+          icon: '🛠️',
+          description: 'Documentación oficial de Horizon OS, WebXR, Passthrough y SDKs para Quest 3.'
+        },
+        {
+          id: 'iwer-github',
+          title: 'IWER — WebXR Emulator',
+          url: 'https://github.com/meta-quest/immersive-web-emulation-runtime',
+          category: 'dev',
+          icon: '🧪',
+          description: 'Runtime oficial de emulación Meta Quest 3 para probar WebXR/MR en el navegador de PC.'
+        },
+        {
+          id: 'threejs-webxr',
+          title: 'Three.js — Ejemplos WebXR',
+          url: 'https://threejs.org/examples/?q=webxr',
+          category: 'dev',
+          icon: '📐',
+          description: 'Ejemplos oficiales de Three.js con VR, AR/Passthrough, hands y teleport.'
+        },
+        {
+          id: 'immersive-web-samples',
+          title: 'Immersive Web — Samples WebXR',
+          url: 'https://immersive-web.github.io/webxr-samples/',
+          category: 'dev',
+          icon: '🔬',
+          description: 'Pruebas de referencia del estándar WebXR (hit-test, anchors, layers, hand-tracking).'
         }
       ];
 
+      const CATEGORY_ORDER = ['game', 'portal', 'itch', 'store', 'dev', 'other'];
       const CATEGORY_META = {
-        itch: { label: 'Itch.io', icon: '🏷️' },
-        portal: { label: 'Portal WebXR', icon: '🌐' },
-        game: { label: 'Juego VR/XR', icon: '🎮' },
-        store: { label: 'Tienda / Apps', icon: '📦' },
-        other: { label: 'Otro', icon: '🔗' }
+        game: { label: 'Juegos VR/XR', shortLabel: 'Juegos', icon: '🎮' },
+        portal: { label: 'Portales WebXR', shortLabel: 'Portales', icon: '🌐' },
+        itch: { label: 'Itch.io VR/XR', shortLabel: 'Itch.io', icon: '🏷️' },
+        store: { label: 'Ports, Emulación y Tiendas', shortLabel: 'Ports / Apps', icon: '📦' },
+        dev: { label: 'Dev & Recursos XR', shortLabel: 'Dev & XR', icon: '🛠️' },
+        other: { label: 'Otros', shortLabel: 'Otros', icon: '🔗' }
       };
 
       const CUSTOM_LINKS_KEY = 'vr_hub_custom_links_v1';
@@ -1868,6 +2114,9 @@
       const linksFilterQ = document.getElementById('links-filter-q');
       const linksSearchForm = document.getElementById('links-search-form');
       const linksCatFilters = document.getElementById('links-cat-filters');
+      const linksResultsBar = document.getElementById('links-results-bar');
+      const linksResultsSummary = document.getElementById('links-results-summary');
+      const btnLinksClearFilter = document.getElementById('btn-links-clear-filter');
       const btnLinksExport = document.getElementById('btn-links-export');
       const btnLinksImport = document.getElementById('btn-links-import');
       const linksImportFile = document.getElementById('links-import-file');
@@ -1971,20 +2220,133 @@
         }
       }
 
+      function updateCategoryCounts(allLinks) {
+        if (!linksCatFilters) return;
+        const counts = { all: allLinks.length };
+        for (const cat of CATEGORY_ORDER) counts[cat] = 0;
+        for (const item of allLinks) {
+          counts[item.category] = (counts[item.category] || 0) + 1;
+        }
+        for (const pill of linksCatFilters.querySelectorAll('button[data-cat]')) {
+          const cat = pill.dataset.cat || 'all';
+          const n = counts[cat] || 0;
+          if (cat === 'all') {
+            pill.textContent = `Todos (${n})`;
+          } else {
+            const meta = CATEGORY_META[cat] || CATEGORY_META.other;
+            pill.textContent = `${meta.icon} ${meta.shortLabel} (${n})`;
+            pill.hidden = n === 0 && activeCategoryFilter !== cat;
+          }
+        }
+      }
+
+      function buildLinkCardElement(item) {
+        const card = document.createElement('article');
+        card.className = 'link-card';
+
+        const anchor = document.createElement('a');
+        anchor.className = 'link-card-main';
+        anchor.href = item.url;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+
+        const iconSpan = document.createElement('span');
+        iconSpan.className = 'icon';
+        iconSpan.setAttribute('aria-hidden', 'true');
+        iconSpan.textContent = item.icon || '🔗';
+
+        const infoSpan = document.createElement('span');
+        infoSpan.className = 'info';
+
+        const titleRow = document.createElement('span');
+        titleRow.className = 'title-row';
+
+        const strong = document.createElement('strong');
+        strong.textContent = item.title;
+        titleRow.append(strong);
+
+        const catMeta = CATEGORY_META[item.category] || CATEGORY_META.other;
+        const catBadge = document.createElement('span');
+        catBadge.className = `badge ${item.category}`;
+        catBadge.textContent = catMeta.shortLabel || catMeta.label;
+        titleRow.append(catBadge);
+
+        if (item._source === 'custom') {
+          const customBadge = document.createElement('span');
+          customBadge.className = 'badge custom';
+          customBadge.textContent = 'Personal';
+          titleRow.append(customBadge);
+        }
+
+        infoSpan.append(titleRow);
+
+        if (item.description) {
+          const descP = document.createElement('p');
+          descP.textContent = item.description;
+          infoSpan.append(descP);
+        }
+
+        const domainSpan = document.createElement('span');
+        domainSpan.className = 'link-domain';
+        domainSpan.textContent = formatDisplayUrl(item.url);
+        infoSpan.append(domainSpan);
+
+        anchor.append(iconSpan, infoSpan);
+
+        const actionsDiv = document.createElement('div');
+        actionsDiv.className = 'link-card-actions';
+
+        const qrBtn = document.createElement('button');
+        qrBtn.type = 'button';
+        qrBtn.className = 'link-action-btn';
+        qrBtn.title = 'Ver QR / Enviar a Meta Quest';
+        qrBtn.setAttribute('aria-label', `Abrir QR para ${item.title}`);
+        qrBtn.textContent = '📲';
+        qrBtn.addEventListener('click', () => {
+          openQrModalForUrl(item.url, `📲 ${item.title}`);
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'link-action-btn danger';
+        delBtn.title = 'Quitar enlace';
+        delBtn.setAttribute('aria-label', `Quitar ${item.title}`);
+        delBtn.textContent = '🗑️';
+        delBtn.addEventListener('click', () => removeLink(item));
+
+        actionsDiv.append(qrBtn, delBtn);
+        card.append(anchor, actionsDiv);
+        return card;
+      }
+
       function renderLinksList() {
         const allLinks = getEffectiveLinks();
         if (linksTabCountEl) linksTabCountEl.textContent = String(allLinks.length);
+        updateCategoryCounts(allLinks);
 
         const q = activeQueryFilter.trim().toLowerCase();
+        const isFiltering = activeCategoryFilter !== 'all' || Boolean(q);
         const filtered = allLinks.filter((item) => {
           if (activeCategoryFilter !== 'all' && item.category !== activeCategoryFilter) return false;
           if (!q) return true;
           return (
             item.title.toLowerCase().includes(q) ||
             item.description.toLowerCase().includes(q) ||
-            item.url.toLowerCase().includes(q)
+            item.url.toLowerCase().includes(q) ||
+            (CATEGORY_META[item.category]?.label || '').toLowerCase().includes(q)
           );
         });
+
+        if (linksResultsBar && linksResultsSummary) {
+          linksResultsBar.hidden = !isFiltering;
+          if (isFiltering) {
+            const catPart = activeCategoryFilter !== 'all'
+              ? ` en ${CATEGORY_META[activeCategoryFilter]?.label || activeCategoryFilter}`
+              : '';
+            const qPart = q ? ` con "${activeQueryFilter.trim()}"` : '';
+            linksResultsSummary.textContent = `Mostrando ${filtered.length} de ${allLinks.length} enlaces${catPart}${qPart}.`;
+          }
+        }
 
         linksListEl.replaceChildren();
         if (!filtered.length) {
@@ -1994,88 +2356,33 @@
             ? 'No hay enlaces que coincidan con ese filtro.'
             : 'Todavía no hay enlaces guardados. Agregá uno arriba o restaurá los sugeridos.';
           linksListEl.append(empty);
-          updateLinksStorageStatus();
+          updateLinksStorageStatus(allLinks);
           return;
         }
 
         const frag = document.createDocumentFragment();
-        for (const item of filtered) {
-          const card = document.createElement('article');
-          card.className = 'link-card';
-
-          const anchor = document.createElement('a');
-          anchor.className = 'link-card-main';
-          anchor.href = item.url;
-          anchor.target = '_blank';
-          anchor.rel = 'noopener noreferrer';
-
-          const iconSpan = document.createElement('span');
-          iconSpan.className = 'icon';
-          iconSpan.setAttribute('aria-hidden', 'true');
-          iconSpan.textContent = item.icon || '🔗';
-
-          const infoSpan = document.createElement('span');
-          infoSpan.className = 'info';
-
-          const titleRow = document.createElement('span');
-          titleRow.className = 'title-row';
-
-          const strong = document.createElement('strong');
-          strong.textContent = item.title;
-          titleRow.append(strong);
-
-          const catMeta = CATEGORY_META[item.category] || CATEGORY_META.other;
-          const catBadge = document.createElement('span');
-          catBadge.className = `badge ${item.category}`;
-          catBadge.textContent = catMeta.label;
-          titleRow.append(catBadge);
-
-          if (item._source === 'custom') {
-            const customBadge = document.createElement('span');
-            customBadge.className = 'badge custom';
-            customBadge.textContent = 'Personal';
-            titleRow.append(customBadge);
+        if (!isFiltering) {
+          for (const cat of CATEGORY_ORDER) {
+            const groupItems = filtered.filter((item) => item.category === cat);
+            if (!groupItems.length) continue;
+            const meta = CATEGORY_META[cat] || CATEGORY_META.other;
+            const heading = document.createElement('div');
+            heading.className = 'links-group-heading';
+            const titleSpan = document.createElement('span');
+            titleSpan.textContent = `${meta.icon} ${meta.label}`;
+            const countSpan = document.createElement('span');
+            countSpan.className = 'links-group-count';
+            countSpan.textContent = String(groupItems.length);
+            heading.append(titleSpan, countSpan);
+            frag.append(heading);
+            for (const item of groupItems) {
+              frag.append(buildLinkCardElement(item));
+            }
           }
-
-          infoSpan.append(titleRow);
-
-          if (item.description) {
-            const descP = document.createElement('p');
-            descP.textContent = item.description;
-            infoSpan.append(descP);
+        } else {
+          for (const item of filtered) {
+            frag.append(buildLinkCardElement(item));
           }
-
-          const domainSpan = document.createElement('span');
-          domainSpan.className = 'link-domain';
-          domainSpan.textContent = formatDisplayUrl(item.url);
-          infoSpan.append(domainSpan);
-
-          anchor.append(iconSpan, infoSpan);
-
-          const actionsDiv = document.createElement('div');
-          actionsDiv.className = 'link-card-actions';
-
-          const qrBtn = document.createElement('button');
-          qrBtn.type = 'button';
-          qrBtn.className = 'link-action-btn';
-          qrBtn.title = 'Ver QR / Enviar a Meta Quest';
-          qrBtn.setAttribute('aria-label', `Abrir QR para ${item.title}`);
-          qrBtn.textContent = '📲';
-          qrBtn.addEventListener('click', () => {
-            openQrModalForUrl(item.url, `📲 ${item.title}`);
-          });
-
-          const delBtn = document.createElement('button');
-          delBtn.type = 'button';
-          delBtn.className = 'link-action-btn danger';
-          delBtn.title = 'Quitar enlace';
-          delBtn.setAttribute('aria-label', `Quitar ${item.title}`);
-          delBtn.textContent = '🗑️';
-          delBtn.addEventListener('click', () => removeLink(item));
-
-          actionsDiv.append(qrBtn, delBtn);
-          card.append(anchor, actionsDiv);
-          frag.append(card);
         }
 
         linksListEl.append(frag);
@@ -2193,6 +2500,19 @@
           activeCategoryFilter = btn.dataset.cat || 'all';
           for (const pill of linksCatFilters.querySelectorAll('button[data-cat]')) {
             pill.setAttribute('aria-pressed', String(pill === btn));
+          }
+          renderLinksList();
+        });
+      }
+      if (btnLinksClearFilter) {
+        btnLinksClearFilter.addEventListener('click', () => {
+          activeCategoryFilter = 'all';
+          activeQueryFilter = '';
+          if (linksFilterQ) linksFilterQ.value = '';
+          if (linksCatFilters) {
+            for (const pill of linksCatFilters.querySelectorAll('button[data-cat]')) {
+              pill.setAttribute('aria-pressed', String(pill.dataset.cat === 'all'));
+            }
           }
           renderLinksList();
         });

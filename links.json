@@ -1,14 +1,22 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-06T01:15:00.000Z",
+  "updatedAt": "2026-12-11T04:15:00.000Z",
   "links": [
     {
-      "id": "vivido-webxr-games",
-      "title": "WebXR Games (Vivido Design)",
-      "url": "https://vivido-design.itch.io/webxr-games",
-      "category": "itch",
-      "icon": "🕹️",
-      "description": "Colección de juegos WebXR en itch.io listos para jugar directo desde el navegador del Quest."
+      "id": "moonrider",
+      "title": "Moon Rider",
+      "url": "https://moonrider.xyz/",
+      "category": "game",
+      "icon": "🎵",
+      "description": "Clásico juego rítmico WebXR estilo Beat Saber con cientos de canciones directo en el navegador."
+    },
+    {
+      "id": "brushworkvr",
+      "title": "Brushwork VR",
+      "url": "https://brushworkvr.com/",
+      "category": "game",
+      "icon": "🎨",
+      "description": "Simulador gratuito de pintura y dibujo en realidad virtual desde el navegador del Quest."
     },
     {
       "id": "vivido-dodgevr",
@@ -17,30 +25,6 @@
       "category": "game",
       "icon": "⚡",
       "description": "Juego WebXR arcade de esquive en realidad virtual publicado en itch.io."
-    },
-    {
-      "id": "itch-quest-vr",
-      "title": "Itch.io — Oculus Quest + VR",
-      "url": "https://itch.io/games/tag-oculus-quest/tag-virtual-reality",
-      "category": "itch",
-      "icon": "🏷️",
-      "description": "Catálogo de juegos indie etiquetados para Oculus Quest y realidad virtual en itch.io."
-    },
-    {
-      "id": "itch-my-collections",
-      "title": "Itch.io — Mis colecciones",
-      "url": "https://itch.io/my-collections",
-      "category": "itch",
-      "icon": "📚",
-      "description": "Acceso directo a tus colecciones guardadas en itch.io."
-    },
-    {
-      "id": "itch-webxr",
-      "title": "Itch.io — Tag WebXR",
-      "url": "https://itch.io/games/tag-webxr",
-      "category": "itch",
-      "icon": "🌐",
-      "description": "Juegos y experimentos WebXR jugables en navegador sin instalar APK."
     },
     {
       "id": "heyvr",
@@ -64,23 +48,7 @@
       "url": "https://nxtwebxr.com/",
       "category": "portal",
       "icon": "✨",
-      "description": "Catálogo moderno con filtros por género para descubrir juegos WebXR."
-    },
-    {
-      "id": "sidequest-webxr",
-      "title": "SideQuest — WebXR & Indie",
-      "url": "https://sidequestvr.com/apps/webxr",
-      "category": "store",
-      "icon": "📦",
-      "description": "Sección WebXR del mayor directorio indie para Meta Quest (además de apps sideload)."
-    },
-    {
-      "id": "viverse",
-      "title": "VIVERSE (HTC)",
-      "url": "https://www.viverse.com/",
-      "category": "portal",
-      "icon": "🌌",
-      "description": "Mundos inmersivos, experiencias narrativas y juegos 3D/WebXR en navegador."
+      "description": "Catálogo moderno con filtros por género para descubrir experiencias y juegos WebXR."
     },
     {
       "id": "xrguide",
@@ -91,20 +59,12 @@
       "description": "Guía curada de experiencias WebXR, arte espacial y aplicaciones inmersivas."
     },
     {
-      "id": "moonrider",
-      "title": "Moon Rider",
-      "url": "https://moonrider.xyz/",
-      "category": "game",
-      "icon": "🎵",
-      "description": "Clásico juego rítmico WebXR estilo Beat Saber con cientos de canciones en el navegador."
-    },
-    {
-      "id": "brushworkvr",
-      "title": "Brushwork VR",
-      "url": "https://brushworkvr.com/",
-      "category": "game",
-      "icon": "🎨",
-      "description": "Simulador gratuito de pintura en realidad virtual directo en WebXR."
+      "id": "viverse",
+      "title": "VIVERSE (HTC)",
+      "url": "https://www.viverse.com/",
+      "category": "portal",
+      "icon": "🌌",
+      "description": "Mundos inmersivos, experiencias narrativas y juegos 3D/WebXR en navegador."
     },
     {
       "id": "js13kgames-webxr",
@@ -113,6 +73,102 @@
       "category": "portal",
       "icon": "🧩",
       "description": "Juegos WebXR minimalistas de hasta 13 KB hechos para la competencia anual js13kGames."
+    },
+    {
+      "id": "vivido-webxr-games",
+      "title": "WebXR Games (Vivido Design)",
+      "url": "https://vivido-design.itch.io/webxr-games",
+      "category": "itch",
+      "icon": "🕹️",
+      "description": "Colección de juegos WebXR en itch.io listos para jugar directo desde el navegador del Quest."
+    },
+    {
+      "id": "itch-quest-vr",
+      "title": "Itch.io — Oculus Quest + VR",
+      "url": "https://itch.io/games/tag-oculus-quest/tag-virtual-reality",
+      "category": "itch",
+      "icon": "🏷️",
+      "description": "Catálogo de juegos indie etiquetados para Oculus Quest y realidad virtual en itch.io."
+    },
+    {
+      "id": "itch-webxr",
+      "title": "Itch.io — Tag WebXR",
+      "url": "https://itch.io/games/tag-webxr",
+      "category": "itch",
+      "icon": "🌐",
+      "description": "Juegos y experimentos WebXR jugables en navegador sin instalar APK."
+    },
+    {
+      "id": "itch-my-collections",
+      "title": "Itch.io — Mis colecciones",
+      "url": "https://itch.io/my-collections",
+      "category": "itch",
+      "icon": "📚",
+      "description": "Acceso directo a tus colecciones guardadas en itch.io."
+    },
+    {
+      "id": "sidequest-webxr",
+      "title": "SideQuest — WebXR & Indie",
+      "url": "https://sidequestvr.com/apps/webxr",
+      "category": "store",
+      "icon": "📦",
+      "description": "Sección WebXR e indie del mayor directorio de sideload para Meta Quest."
+    },
+    {
+      "id": "questports",
+      "title": "QuestPorts (Ports Standalone Quest 3)",
+      "url": "https://questports.com/",
+      "category": "store",
+      "icon": "🎮",
+      "description": "Directorio práctico de ports nativos, emuladores y mods VR con instalador WebUSB."
+    },
+    {
+      "id": "vr4all-standalone",
+      "title": "VR4ALL Standalone (GitHub)",
+      "url": "https://github.com/vr4all-standalone/vr4all-standalone",
+      "category": "store",
+      "icon": "🧰",
+      "description": "Gestor de escritorio Windows para instalar y actualizar ports standalone por USB."
+    },
+    {
+      "id": "retroarch",
+      "title": "RetroArch (Libretro)",
+      "url": "https://www.retroarch.com/",
+      "category": "store",
+      "icon": "👾",
+      "description": "Frontend multi-consola (SNES, GBA, PS1, Arcade) para Android 64-bit y servidor local."
+    },
+    {
+      "id": "meta-horizon-dev",
+      "title": "Meta Horizon Developers",
+      "url": "https://developers.meta.com/horizon/",
+      "category": "dev",
+      "icon": "🛠️",
+      "description": "Documentación oficial de Horizon OS, WebXR, Passthrough y SDKs para Quest 3."
+    },
+    {
+      "id": "iwer-github",
+      "title": "IWER — WebXR Emulator",
+      "url": "https://github.com/meta-quest/immersive-web-emulation-runtime",
+      "category": "dev",
+      "icon": "🧪",
+      "description": "Runtime oficial de emulación Meta Quest 3 para probar WebXR/MR en el navegador de PC."
+    },
+    {
+      "id": "threejs-webxr",
+      "title": "Three.js — Ejemplos WebXR",
+      "url": "https://threejs.org/examples/?q=webxr",
+      "category": "dev",
+      "icon": "📐",
+      "description": "Ejemplos oficiales de Three.js con VR, AR/Passthrough, hands y teleport."
+    },
+    {
+      "id": "immersive-web-samples",
+      "title": "Immersive Web — Samples WebXR",
+      "url": "https://immersive-web.github.io/webxr-samples/",
+      "category": "dev",
+      "icon": "🔬",
+      "description": "Pruebas de referencia del estándar WebXR (hit-test, anchors, layers, hand-tracking)."
     }
   ]
 }
