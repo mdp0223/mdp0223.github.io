@@ -1308,14 +1308,19 @@
         return (hubMapSelect?.value || '').trim();
       }
 
+      function canUseIwer() {
+        if (hubInfo?.canControl) return true;
+        return !/OculusBrowser|Quest|Mobile VR/i.test(navigator.userAgent || '');
+      }
+
       function isIwerEnabled() {
-        if (!hubInfo?.canControl) return false;
+        if (!canUseIwer()) return false;
         try { return localStorage.getItem(IWER_STORAGE_KEY) === '1'; } catch { return false; }
       }
 
       function syncIwerButton() {
         if (!btnIwerToggle) return;
-        if (!hubInfo?.canControl) {
+        if (!canUseIwer()) {
           btnIwerToggle.hidden = true;
           return;
         }
@@ -1718,6 +1723,8 @@
         }
       });
 
+      syncIwerButton();
+      applyMapSelectionToLinks();
       refreshQR();
       pollHubInfo();
 
