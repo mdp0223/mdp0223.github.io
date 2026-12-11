@@ -1,5 +1,29 @@
 import { applyTextureSRGB, getXRPrefs, setXRPrefs } from './xr-comfort.js';
 
+function wrapCanvasText(ctx, text, maxWidth) {
+  const paragraphs = String(text || '').split('\n');
+  const lines = [];
+  for (const para of paragraphs) {
+    const words = para.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) {
+      lines.push('');
+      continue;
+    }
+    let current = words[0];
+    for (let i = 1; i < words.length; i++) {
+      const candidate = `${current} ${words[i]}`;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+      } else {
+        lines.push(current);
+        current = words[i];
+      }
+    }
+    lines.push(current);
+  }
+  return lines;
+}
+
 function configureCrispTexture(tex, THREE, renderer) {
   applyTextureSRGB(tex, THREE);
   tex.generateMipmaps = true;
@@ -172,9 +196,9 @@ export function createSpatialPanel(THREE, {
     return r;
   }
 
-  function addText({ id = 'txt', text = '', color = '#cbd5e1', fontSize = 22, align = 'left', height: th = 36 }) {
+  function addText({ id = 'txt', text = '', color = '#cbd5e1', fontSize = 22, align = 'left', height: th = 36, wrap = false, lineHeight = null } = {}) {
     const r = addRowRect(th, 8);
-    widgets.push({ kind: 'text', id, text, color, fontSize, align, rect: r });
+    widgets.push({ kind: 'text', id, text, color, fontSize, align, rect: r, wrap, lineHeight });
     dirty = true;
     return r;
   }
@@ -233,11 +257,23 @@ export function createSpatialPanel(THREE, {
 
       if (w.kind === 'text') {
         ctx.fillStyle = w.color || '#cbd5e1';
-        ctx.font = `${w.fontSize || 22}px system-ui, -apple-system, sans-serif`;
+        const fSize = w.fontSize || 22;
+        ctx.font = `${w.fontWeight ? `${w.fontWeight} ` : ''}${fSize}px system-ui, -apple-system, sans-serif`;
         ctx.textAlign = w.align || 'left';
-        ctx.textBaseline = 'middle';
         const tx = w.align === 'center' ? x + rw / 2 : w.align === 'right' ? x + rw : x;
-        ctx.fillText(w.text || '', tx, y + rh / 2);
+        const rawText = String(w.text || '');
+        if (w.wrap || rawText.includes('\n')) {
+          ctx.textBaseline = 'top';
+          const lh = w.lineHeight || Math.round(fSize * 1.32);
+          const lines = wrapCanvasText(ctx, rawText, rw - 8);
+          const maxLines = Math.max(1, Math.floor(rh / lh));
+          for (let li = 0; li < Math.min(lines.length, maxLines); li++) {
+            ctx.fillText(lines[li], tx, y + 4 + li * lh);
+          }
+        } else {
+          ctx.textBaseline = 'middle';
+          ctx.fillText(rawText, tx, y + rh / 2);
+        }
         continue;
       }
 
@@ -825,6 +861,341 @@ export function createToastNotifier(THREE, { scene, camera, renderer = null } = 
   };
 }
 
+export function createOnboardingFlow(THREE, {
+  scene,
+  camera,
+  renderer = null,
+  audio = null,
+  hands = null,
+  toast = null,
+  gameId = 'game',
+  gameTitle = 'Juego VR',
+  version = 1,
+  steps = [],
+  storageKey = null,
+  accentColor = '#38bdf8',
+  onStepComplete = null,
+  onComplete = null
+} = {}) {
+  const key = storageKey || `vr_ftue_v${version}_${gameId}`;
+  let stepList = Array.isArray(steps) ? steps.slice() : [];
+  let active = false;
+  let idx = 0;
+  let elapsed = 0;
+  let stepJustDoneTimer = 0;
+  let wasHiddenByMenu = false;
+  let stepStartHeadY = null;
+  let prevTrigger = false;
+  let prevGrip = false;
+  let prevBtnA = false;
+  let prevPinch = false;
+  const tmpHeadPos = new THREE.Vector3();
+
+  function readDone() {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage.getItem(key) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function writeDone(done) {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      if (done) localStorage.setItem(key, '1');
+      else localStorage.removeItem(key);
+    } catch {}
+  }
+
+  let completed = readDone();
+
+  const panel = createSpatialPanel(THREE, {
+    width: 0.74,
+    height: 0.36,
+    pxWidth: 1080,
+    pxHeight: 520,
+    title: '',
+    mode: 'lazyFollow',
+    distance: 1.28,
+    yOffset: 0.16,
+    followDeadzoneDeg: 24,
+    followSpeed: 6,
+    interactive: true,
+    renderer,
+    scene,
+    accentColor
+  });
+  panel.hide();
+
+  function rebuild() {
+    panel.clearWidgets();
+    const total = stepList.length;
+    if (!total) return;
+    const safeIdx = Math.min(Math.max(0, idx), total - 1);
+    const step = stepList[safeIdx];
+    const dots = stepList.map((_, i) => (i < safeIdx ? '✓' : i === safeIdx ? '●' : '○')).join(' ');
+    const isLast = safeIdx >= total - 1;
+    const doneNow = stepJustDoneTimer > 0;
+
+    panel.addText({
+      id: 'ftue_hdr',
+      text: `🎓 ${gameTitle} · Paso ${safeIdx + 1}/${total}   ${dots}`,
+      color: '#38bdf8',
+      fontSize: 23,
+      align: 'left',
+      height: 40
+    });
+    panel.addText({
+      id: 'ftue_title',
+      text: doneNow ? `✅ ¡Bien! ${step.title || ''}` : (step.title || ''),
+      color: doneNow ? '#4ade80' : '#f8fafc',
+      fontSize: 32,
+      align: 'left',
+      height: 48
+    });
+    panel.addText({
+      id: 'ftue_body',
+      text: step.body || step.instruction || step.text || '',
+      color: '#e2e8f0',
+      fontSize: 26,
+      align: 'left',
+      height: 156,
+      wrap: true
+    });
+    panel.addText({
+      id: 'ftue_hint',
+      text: step.hint || (typeof step.check === 'function' ? 'Se completa automáticamente al realizar la acción.' : ''),
+      color: '#94a3b8',
+      fontSize: 20,
+      align: 'left',
+      height: 42
+    });
+    panel.addButtonGrid([
+      {
+        id: 'ftue_next',
+        label: isLast ? '🎉 ¡Empezar!' : '✓ Siguiente',
+        tone: 'primary',
+        onClick: () => next()
+      },
+      {
+        id: 'ftue_skip',
+        label: '⏭ Saltar guía',
+        onClick: () => skip()
+      }
+    ], 2, 66, 16);
+    panel.draw(true);
+  }
+
+  function advanceOrFinish() {
+    const finishedStep = stepList[idx];
+    onStepComplete?.(finishedStep, idx);
+    if (idx < stepList.length - 1) {
+      idx += 1;
+      elapsed = 0;
+      stepJustDoneTimer = 0;
+      stepStartHeadY = null;
+      rebuild();
+      panel.show(camera);
+    } else {
+      writeDone(true);
+      completed = true;
+      active = false;
+      wasHiddenByMenu = false;
+      panel.hide();
+      toast?.show?.('✅ Guía completada · ¡A jugar!', 2.4, '#4ade80');
+      onComplete?.();
+    }
+  }
+
+  function triggerStepDone() {
+    if (!active || stepJustDoneTimer > 0) return;
+    stepJustDoneTimer = 0.55;
+    audio?.playUi?.('confirm');
+    rebuild();
+  }
+
+  function start(force = false) {
+    if (!stepList.length) return false;
+    if (!force && readDone()) return false;
+    active = true;
+    idx = 0;
+    elapsed = 0;
+    stepJustDoneTimer = 0;
+    wasHiddenByMenu = false;
+    stepStartHeadY = null;
+    prevTrigger = false;
+    prevGrip = false;
+    prevBtnA = false;
+    prevPinch = false;
+    rebuild();
+    panel.show(camera);
+    return true;
+  }
+
+  function startIfNeeded() {
+    return start(false);
+  }
+
+  function stop() {
+    active = false;
+    wasHiddenByMenu = false;
+    stepJustDoneTimer = 0;
+    panel.hide();
+  }
+
+  function skip() {
+    writeDone(true);
+    completed = true;
+    active = false;
+    wasHiddenByMenu = false;
+    stepJustDoneTimer = 0;
+    panel.hide();
+    audio?.playUi?.('close');
+  }
+
+  function reset() {
+    writeDone(false);
+    completed = false;
+    idx = 0;
+    elapsed = 0;
+    stepJustDoneTimer = 0;
+    stepStartHeadY = null;
+  }
+
+  function next() {
+    if (!active) return;
+    stepJustDoneTimer = 0;
+    advanceOrFinish();
+  }
+
+  function completeStep(stepId) {
+    if (!active) return false;
+    const cur = stepList[idx];
+    if (!cur || (stepId && cur.id !== stepId)) return false;
+    triggerStepDone();
+    return true;
+  }
+
+  function setSteps(newSteps = []) {
+    stepList = Array.isArray(newSteps) ? newSteps.slice() : [];
+    if (active) {
+      if (!stepList.length) stop();
+      else {
+        idx = Math.min(idx, stepList.length - 1);
+        rebuild();
+      }
+    }
+  }
+
+  function update(dt, ctx = {}) {
+    if (!active || !stepList.length) {
+      return { active: false, completed, stepIndex: idx, stepId: null };
+    }
+    const stepDt = Math.min(0.1, Math.max(0.001, dt || 0.016));
+    const cam = ctx.camera || camera;
+    const h = ctx.hands || hands;
+
+    if (ctx.menuOpen) {
+      if (panel.visible) {
+        panel.hide();
+        wasHiddenByMenu = true;
+      }
+      return { active: true, pausedByMenu: true, completed, stepIndex: idx, stepId: stepList[idx]?.id || null };
+    }
+    if (wasHiddenByMenu) {
+      wasHiddenByMenu = false;
+      panel.show(cam);
+    }
+
+    const panelRes = panel.interact(stepDt, { ...ctx, camera: cam, hands: h, audio });
+
+    if (stepJustDoneTimer > 0) {
+      stepJustDoneTimer -= stepDt;
+      if (stepJustDoneTimer <= 0) {
+        advanceOrFinish();
+      }
+      return { active, completed, stepIndex: idx, stepId: stepList[idx]?.id || null };
+    }
+
+    elapsed += stepDt;
+
+    if (cam?.getWorldPosition) {
+      cam.getWorldPosition(tmpHeadPos);
+      if (stepStartHeadY === null) stepStartHeadY = tmpHeadPos.y;
+    }
+    const headMovedDown = stepStartHeadY !== null && (stepStartHeadY - tmpHeadPos.y) >= 0.20;
+
+    let rawTrigger = false;
+    let rawGrip = false;
+    let rawBtnA = false;
+    const sess = ctx.xrSession || renderer?.xr?.getSession?.();
+    if (sess?.inputSources) {
+      for (const src of sess.inputSources) {
+        if (src.hand || !src.gamepad?.buttons) continue;
+        if (src.gamepad.buttons[0]?.pressed) rawTrigger = true;
+        if (src.gamepad.buttons[1]?.pressed) rawGrip = true;
+        if (src.gamepad.buttons[4]?.pressed) rawBtnA = true;
+      }
+    }
+    const rawPinch = Boolean(h?.left?.pinching || h?.right?.pinching);
+
+    const anyTriggerPressed = rawTrigger && !prevTrigger;
+    const anyGripPressed = rawGrip && !prevGrip;
+    const anyButtonAPressed = rawBtnA && !prevBtnA;
+    const anyPinch = rawPinch && !prevPinch;
+
+    prevTrigger = rawTrigger;
+    prevGrip = rawGrip;
+    prevBtnA = rawBtnA;
+    prevPinch = rawPinch;
+
+    const step = stepList[idx];
+    if (step && !panelRes?.hit && elapsed >= 0.45) {
+      const stepCtx = {
+        elapsed,
+        dt: stepDt,
+        anyTriggerPressed,
+        anyGripPressed,
+        anyButtonAPressed,
+        anyPinch,
+        headMovedDown,
+        headY: tmpHeadPos.y,
+        startHeadY: stepStartHeadY,
+        hands: h,
+        xrSession: sess,
+        controllers: ctx.controllers
+      };
+      const matched =
+        (typeof step.check === 'function' && step.check(stepCtx)) ||
+        (typeof step.autoAdvanceSec === 'number' && elapsed >= step.autoAdvanceSec);
+      if (matched) {
+        triggerStepDone();
+      }
+    }
+
+    return { active, completed, stepIndex: idx, stepId: stepList[idx]?.id || null };
+  }
+
+  return {
+    panel,
+    get isActive() { return active; },
+    get isCompleted() { return completed; },
+    get currentIndex() { return idx; },
+    get currentStep() { return stepList[idx] || null; },
+    get stepCount() { return stepList.length; },
+    start,
+    startIfNeeded,
+    stop,
+    skip,
+    reset,
+    next,
+    completeStep,
+    setSteps,
+    update,
+    dispose: () => panel.dispose()
+  };
+}
+
 export function createUniversalVRMenu(THREE, {
   scene,
   camera,
@@ -835,6 +1206,7 @@ export function createUniversalVRMenu(THREE, {
   hands = null,
   locomotion = null,
   mapLoader = null,
+  onboarding = null,
   onResume = null,
   onRestart = null,
   onMapChange = null,
@@ -927,6 +1299,7 @@ export function createUniversalVRMenu(THREE, {
             else rebuild();
           }
         })),
+        ...(onboarding && onboarding.stepCount > 0 ? [{ id: 'replay_ftue', label: '🎓 Repetir guía', onClick: () => { close(); onboarding.reset(); onboarding.start(true); } }] : []),
         { id: 'hub', label: '🏠 Volver al Hub', tone: 'danger', onClick: () => exitToHub() }
       ];
       panel.addButtonGrid(actions, 2, 64, 14);

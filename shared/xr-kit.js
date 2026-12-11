@@ -8,7 +8,7 @@ export * from './xr-permissions.js';
 import { configureQuestRenderer, negotiateQuestFrameRate, buildXRSessionInit, createComfortVignette, createLocomotionController, getXRPrefs, setXRPrefs } from './xr-comfort.js';
 import { createSpatialAudioEngine } from './xr-audio.js';
 import { createHandTrackingSystem } from './xr-hands.js';
-import { createToastNotifier, createUniversalVRMenu } from './xr-ui.js';
+import { createToastNotifier, createUniversalVRMenu, createOnboardingFlow } from './xr-ui.js';
 import { createMRRealismManager } from './xr-mr.js';
 
 export function createSharedXRExperience(THREE, {
@@ -27,6 +27,9 @@ export function createSharedXRExperience(THREE, {
   enableLocomotion = true,
   moveSpeed = 3.2,
   mapLoader = null,
+  onboardingSteps = [],
+  onboardingVersion = 1,
+  autoStartOnboarding = true,
   extraMenuActions = [],
   onMenuOpen = null,
   onMenuClose = null,
@@ -64,6 +67,19 @@ export function createSharedXRExperience(THREE, {
 
   const toast = createToastNotifier(THREE, { scene, camera, renderer });
 
+  const onboarding = createOnboardingFlow(THREE, {
+    scene,
+    camera,
+    renderer,
+    audio,
+    hands,
+    toast,
+    gameId,
+    gameTitle,
+    version: onboardingVersion,
+    steps: onboardingSteps
+  });
+
   menu = createUniversalVRMenu(THREE, {
     scene,
     camera,
@@ -74,6 +90,7 @@ export function createSharedXRExperience(THREE, {
     hands,
     locomotion,
     mapLoader,
+    onboarding,
     extraActions: extraMenuActions,
     onResume: () => onMenuClose?.(),
     onRestart,
@@ -95,11 +112,15 @@ export function createSharedXRExperience(THREE, {
     negotiateQuestFrameRate(xrSession);
     audio.unlock();
     await mr.onSessionStart(xrSession, isAR);
+    if (autoStartOnboarding && onboarding.stepCount > 0) {
+      onboarding.startIfNeeded();
+    }
   }
 
   function onSessionEnd() {
     activeSession = null;
     if (menu.isOpen) menu.close();
+    onboarding.stop();
     mr.onSessionEnd();
   }
 
@@ -111,10 +132,11 @@ export function createSharedXRExperience(THREE, {
     hands.update(xrFrame, referenceSpace, stepDt, camera);
     const mrEstimate = mr.update(xrFrame, referenceSpace, stepDt);
     const menuState = menu.update(stepDt, { controllers, xrSession: sess });
+    const onboardingState = onboarding.update(stepDt, { camera, hands, controllers, xrSession: sess, menuOpen: menu.isOpen });
     const locoState = locomotion.update(sess, stepDt, hands);
     toast.update(stepDt);
 
-    return { hands, mrEstimate, menuState, locoState };
+    return { hands, mrEstimate, menuState, onboardingState, locoState };
   }
 
   return {
@@ -125,6 +147,7 @@ export function createSharedXRExperience(THREE, {
     mr,
     toast,
     menu,
+    onboarding,
     getXRPrefs,
     setXRPrefs,
     buildXRSessionInit,
@@ -132,6 +155,7 @@ export function createSharedXRExperience(THREE, {
     onSessionEnd,
     update,
     dispose() {
+      onboarding.dispose();
       menu.dispose();
       toast.dispose();
       mr.dispose();
