@@ -474,9 +474,12 @@ tc.addEventListener('pointerup',tEnd);tc.addEventListener('pointercancel',tEnd);
 function joyMove(e){let dx=e.clientX-jo.x,dy=e.clientY-jo.y;const L=Math.hypot(dx,dy),m=55;if(L>m){dx*=m/L;dy*=m/L}$('knob').style.transform=`translate(${dx}px,${dy}px)`;inp.mx=dx/m;inp.mz=-dy/m}
 // ---------------- VR
 const vrRifle=rifle(1);vrRifle.position.set(0,-.02,.08);
-const scopeRT=new T.WebGLRenderTarget(320,320);const scopeCam=new T.PerspectiveCamera(10,1,.1,400);
-const lens=new T.Mesh(new T.CircleGeometry(.024,24),new T.MeshBasicMaterial({map:scopeRT.texture}));lens.position.set(0,.07,.092);vrRifle.add(lens);
-const reticle=new T.Mesh(new T.CircleGeometry(.024,24),new T.MeshBasicMaterial({transparent:true,map:tex(128,128,(g,w,h)=>{g.strokeStyle='#000';g.lineWidth=2;g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.moveTo(w/2,0);g.lineTo(w/2,h);for(const d of [14,28,42]){g.moveTo(w/2-6,h/2+d);g.lineTo(w/2+6,h/2+d);g.moveTo(w/2-d,h/2-5);g.lineTo(w/2-d,h/2+5);g.moveTo(w/2+d,h/2-5);g.lineTo(w/2+d,h/2+5)}g.stroke();g.lineWidth=14;g.beginPath();g.arc(w/2,h/2,w/2-6,0,7);g.stroke()})}));reticle.position.set(0,.07,.093);vrRifle.add(reticle);
+const scopeRT=new T.WebGLRenderTarget(384,384,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false,depthBuffer:true,stencilBuffer:false});
+const scopeCam=new T.PerspectiveCamera(10,1,.08,450);scopeCam.position.set(0,.072,-.225);vrRifle.add(scopeCam);
+const lensLiveMat=new T.MeshBasicMaterial({map:scopeRT.texture,fog:false});
+const lensIdleMat=new T.MeshBasicMaterial({color:0x0a161c,fog:false});
+const lens=new T.Mesh(new T.CircleGeometry(.025,28),lensIdleMat);lens.position.set(0,.072,.094);lens.renderOrder=1;lens.frustumCulled=false;vrRifle.add(lens);
+const reticle=new T.Mesh(new T.CircleGeometry(.025,28),new T.MeshBasicMaterial({transparent:true,fog:false,depthWrite:false,map:tex(256,256,(g,w,h)=>{g.strokeStyle='#000';g.lineWidth=3;g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.moveTo(w/2,0);g.lineTo(w/2,h);for(const d of [28,56,84]){g.moveTo(w/2-10,h/2+d);g.lineTo(w/2+10,h/2+d);g.moveTo(w/2-d,h/2-8);g.lineTo(w/2-d,h/2+8);g.moveTo(w/2+d,h/2-8);g.lineTo(w/2+d,h/2+8)}g.stroke();g.lineWidth=22;g.beginPath();g.arc(w/2,h/2,w/2-10,0,7);g.stroke()})}));reticle.position.set(0,.072,.0955);reticle.renderOrder=2;reticle.frustumCulled=false;reticle.visible=false;vrRifle.add(reticle);
 const handL=new T.Mesh(new T.BoxGeometry(.06,.04,.12),M(0x2f7fe0));
 let xrKit=null,sharedMapApi=null,handRifleActive=false,vrSnapLatch=false;
 const handRifleAnchor=new T.Group();scene.add(handRifleAnchor);
@@ -698,10 +701,24 @@ function frame(_t,xrFrame=null){const now=performance.now(),dt=Math.min(.05,(now
   if(S.vr&&xrKit){const ref=R.xr.getReferenceSpace?.();xrKit.update(xrFrame,ref,dt,ctrls)}
   update(dt);if(P&&S.phase!=='menu'&&!S.paused&&((hudT2-=1)<=0||S.vr)){hudT2=3;hud()}
   const scopeSrc=handRifleActive?handRifleAnchor:ctrlR.obj;
-  const scopeNear=scopeSrc&&vrRifle.parent?scopeSrc.getWorldPosition(vA).distanceTo(cam.getWorldPosition(vB))<.48:false;
-  if(S.vr&&P&&P.alive&&scopeSrc&&vrRifle.parent&&scopeNear){lens.visible=reticle.visible=false;scopeCam.fov=WP[P.w].vrZoom;scopeCam.updateProjectionMatrix();scopeSrc.getWorldPosition(scopeCam.position);scopeSrc.getWorldQuaternion(scopeCam.quaternion);
-    const xr=R.xr.enabled,old=R.getRenderTarget();R.xr.enabled=false;R.setRenderTarget(scopeRT);R.render(scene,scopeCam);R.setRenderTarget(old);R.xr.enabled=xr;lens.visible=reticle.visible=true}
-  else if(S.vr){lens.visible=false;reticle.visible=Boolean(vrRifle.parent)}
+  if(vrRifle.parent)vrRifle.updateMatrixWorld(true);
+  const scopeMaxDist=P&&P.holdBreath?.55:.46;
+  const scopeNear=scopeSrc&&vrRifle.parent?lens.getWorldPosition(vA).distanceTo(cam.getWorldPosition(vB))<scopeMaxDist:false;
+  if(S.vr&&P&&P.alive&&scopeSrc&&vrRifle.parent&&scopeNear){
+    scopeCam.fov=WP[P.w].vrZoom;scopeCam.updateProjectionMatrix();scopeCam.updateMatrixWorld(true);
+    const xr=R.xr.enabled,old=R.getRenderTarget(),oldClear=R.autoClear;
+    const prevRifleVis=vrRifle.visible,prevHandVis=handL.visible;
+    const prevCamKids=cam.children.map(ch=>ch.visible);
+    vrRifle.visible=false;handL.visible=false;
+    for(const ch of cam.children)ch.visible=false;
+    R.xr.enabled=false;R.autoClear=true;R.setRenderTarget(scopeRT);R.render(scene,scopeCam);
+    R.setRenderTarget(old);R.autoClear=oldClear;R.xr.enabled=xr;
+    vrRifle.visible=prevRifleVis;handL.visible=prevHandVis;
+    for(let i=0;i<cam.children.length;i++)cam.children[i].visible=prevCamKids[i];
+    if(lens.material!==lensLiveMat)lens.material=lensLiveMat;
+    lens.visible=true;reticle.visible=true;
+  }
+  else if(S.vr){if(lens.material!==lensIdleMat)lens.material=lensIdleMat;lens.visible=Boolean(vrRifle.parent);reticle.visible=false}
   R.render(scene,cam)}
 function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();R.setAnimationLoop(frame);
