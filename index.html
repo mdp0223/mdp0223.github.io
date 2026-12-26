@@ -899,6 +899,8 @@
             <option value="mira-larga/">🔭 Mira Larga</option>
             <option value="disimula/">🎭 Disimulá</option>
             <option value="laser-ar/">🔫 Laser Wars AR</option>
+            <option value="https://cambio-7h.pages.dev/?vr=1">🧘 Cambio · Santuario VR / XR</option>
+            <option value="https://cambio-7h.pages.dev/?vr=1&amp;flash=1">⚡ Cambio · Deck Flash VR</option>
           </select>
           <select id="qr-origin" class="qr-select" aria-label="Origen del enlace">
             <option value="auto">Automático</option>
@@ -1075,6 +1077,21 @@
             <span class="badge ai">🌐 Online</span>
           </span>
           <p>Duelo laser tag por Internet (PeerJS) o red local (WS) entre Quest 3, celular y PC. Modo solo vs. drones, escudo, flashbang y calibración presencial experimental.</p>
+        </span>
+        <span class="arrow">›</span>
+      </a>
+
+      <a class="card" href="https://cambio-7h.pages.dev/?vr=1" data-no-map="1">
+        <span class="icon">🧘</span>
+        <span class="info">
+          <span class="title-row">
+            <strong>Cambio · Santuario VR / XR</strong>
+            <span class="badge mr">MR</span>
+            <span class="badge vr">VR</span>
+            <span class="badge hand">🖐️ Manos</span>
+            <span class="badge">Móvil</span>
+          </span>
+          <p>Respiración 3D, Deck Flash (0 toques), 13 viajes guiados, Bilateral 3D HRTF y XR Passthrough en tu habitación. 90 Hz nativo y Watch 7.</p>
         </span>
         <span class="arrow">›</span>
       </a>
@@ -1371,8 +1388,20 @@
         } catch {}
         for (const card of gameCards) {
           const base = card.dataset.baseHref || card.getAttribute('href');
+          const skipMap = card.dataset.noMap === '1';
+          if (/^https?:\/\//i.test(base)) {
+            try {
+              const u = new URL(base);
+              if (mapId && !skipMap) u.searchParams.set('map', mapId);
+              if (emulate) u.searchParams.set('emulate', '1');
+              card.setAttribute('href', u.toString());
+            } catch {
+              card.setAttribute('href', base);
+            }
+            continue;
+          }
           const qs = new URLSearchParams();
-          if (mapId) qs.set('map', mapId);
+          if (mapId && !skipMap) qs.set('map', mapId);
           if (emulate) qs.set('emulate', '1');
           const query = qs.toString();
           card.setAttribute('href', query ? `${base}?${query}` : base);
@@ -1483,6 +1512,11 @@
 
       function computeUrl() {
         const path = qrTarget.value || '';
+        if (/^https?:\/\//i.test(path)) {
+          qrStatusEl.textContent = '✅ HTTPS directo listo para Quest 3';
+          qrStatusEl.className = 'qr-status';
+          return path;
+        }
         const mode = qrOrigin.value;
         const activeMap = getActiveMapId();
         const suffix = activeMap ? `?map=${encodeURIComponent(activeMap)}` : '';
