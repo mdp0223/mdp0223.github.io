@@ -853,6 +853,52 @@
       flex-wrap: wrap;
       gap: 8px;
     }
+
+    /* Barra de ordenamiento de juegos */
+    .games-sort-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .games-sort-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .games-sort-label {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .games-sort-count {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .badge.updated {
+      display: none;
+      color: #93c5fd;
+      border-color: rgba(147, 197, 253, 0.35);
+      background: rgba(111, 155, 255, 0.12);
+    }
+    #games-grid[data-sort="updated-desc"] .badge.updated {
+      display: inline-flex;
+    }
+    #games-grid > .card {
+      view-transition-name: match-element;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      ::view-transition-group(*),
+      ::view-transition-old(*),
+      ::view-transition-new(*) {
+        animation: none;
+      }
+    }
   </style>
 </head>
 <body>
@@ -956,8 +1002,24 @@
       <p id="quest-adb-tip" class="qr-tip">Aplicá presets gráficos, modo 60 Hz sin judder para video/streaming o Private DNS sin anuncios directo desde tu PC.</p>
     </section>
 
-    <section class="grid" aria-label="Juegos en desarrollo">
-      <a class="card" href="/via-libre/">
+    <div class="games-sort-bar" aria-label="Ordenar juegos">
+      <div class="games-sort-head">
+        <span class="games-sort-label">Ordenar por</span>
+        <span id="games-sort-count" class="games-sort-count">14 juegos</span>
+      </div>
+      <div id="games-sort-pills" class="cat-filter-row" role="group" aria-label="Criterio de ordenamiento">
+        <button type="button" class="filter-pill" data-sort="default" aria-pressed="true">⭐ Por defecto</button>
+        <button type="button" class="filter-pill" data-sort="updated-desc" aria-pressed="false">🕒 Últimos cambios</button>
+        <button type="button" class="filter-pill" data-sort="alpha-asc" aria-pressed="false">🔤 A → Z</button>
+        <button type="button" class="filter-pill" data-sort="alpha-desc" aria-pressed="false">🔤 Z → A</button>
+        <button type="button" class="filter-pill" data-sort="mr-first" aria-pressed="false">🏠 Realidad Mixta</button>
+        <button type="button" class="filter-pill" data-sort="multi-first" aria-pressed="false">🌐 Multijugador / Móvil</button>
+      </div>
+      <p id="games-sort-status" role="status" class="visually-hidden"></p>
+    </div>
+
+    <section id="games-grid" class="grid" data-sort="default" aria-label="Juegos en desarrollo">
+      <a class="card" href="/via-libre/" data-updated="2026-12-29T17:52:20-03:00">
         <span class="icon">🚆</span>
         <span class="info">
           <span class="title-row">
@@ -971,7 +1033,7 @@
         <span class="arrow">›</span>
       </a>
 
-      <a class="card" href="/fronton-mr/">
+      <a class="card" href="/fronton-mr/" data-updated="2026-12-29T17:52:20-03:00">
         <span class="icon">🎾</span>
         <span class="info">
           <span class="title-row">
@@ -985,7 +1047,7 @@
         <span class="arrow">›</span>
       </a>
 
-      <a class="card" href="/escalada-vr/">
+      <a class="card" href="/escalada-vr/" data-updated="2026-12-29T17:52:20-03:00">
         <span class="icon">🧗</span>
         <span class="info">
           <span class="title-row">
@@ -998,7 +1060,7 @@
         <span class="arrow">›</span>
       </a>
 
-      <a class="card" href="/ritmo-fuego/">
+      <a class="card" href="/ritmo-fuego/" data-updated="2026-12-29T17:52:20-03:00">
         <span class="icon">🔫</span>
         <span class="info">
           <span class="title-row">
@@ -1012,7 +1074,7 @@
         <span class="arrow">›</span>
       </a>
 
-      <a class="card" href="/la-lleca/">
+      <a class="card" href="/la-lleca/" data-updated="2026-12-11T12:13:16-03:00">
         <span class="icon">🚦</span>
         <span class="info">
           <span class="title-row">
@@ -1027,7 +1089,7 @@
         <span class="arrow">›</span>
       </a>
 
-      <a class="card" href="/palomas/">
+      <a class="card" href="/palomas/" data-updated="2026-12-11T12:13:19-03:00">
         <span class="icon">🕊️</span>
         <span class="info">
           <span class="title-row">
@@ -1042,7 +1104,7 @@
         <span class="arrow">›</span>
       </a>
 
-      <a class="card" href="/bloques-mr/">
+      <a class="card" href="/bloques-mr/" data-updated="2026-12-11T12:13:29-03:00">
         <span class="icon">🧱</span>
         <span class="info">
           <span class="title-row">
@@ -1056,7 +1118,7 @@
         <span class="arrow">›</span>
       </a>
 
-      <a class="card" href="/ventana-roja/">
+      <a class="card" href="/ventana-roja/" data-updated="2026-12-11T22:13:40-03:00">
         <span class="icon">🎯</span>
         <span class="info">
           <span class="title-row">
@@ -1070,7 +1132,7 @@
         <span class="arrow">›</span>
       </a>
 
-      <a class="card" href="/la-gruta/">
+      <a class="card" href="/la-gruta/" data-updated="2026-12-29T17:52:23-03:00">
         <span class="icon">🦇</span>
         <span class="info">
           <span class="title-row">
@@ -1083,7 +1145,7 @@
         <span class="arrow">›</span>
       </a>
 
-      <a class="card" href="/sueno/">
+      <a class="card" href="/sueno/" data-updated="2026-12-11T12:13:23-03:00">
         <span class="icon">🌙</span>
         <span class="info">
           <span class="title-row">
@@ -1096,7 +1158,7 @@
         <span class="arrow">›</span>
       </a>
 
-      <a class="card" href="/tomates/">
+      <a class="card" href="/tomates/" data-updated="2026-12-11T12:13:12-03:00">
         <span class="icon">🍅</span>
         <span class="info">
           <span class="title-row">
@@ -1109,7 +1171,7 @@
         <span class="arrow">›</span>
       </a>
 
-      <a class="card" href="/mira-larga/">
+      <a class="card" href="/mira-larga/" data-updated="2026-12-21T23:02:25-03:00">
         <span class="icon">🔭</span>
         <span class="info">
           <span class="title-row">
@@ -1123,7 +1185,7 @@
         <span class="arrow">›</span>
       </a>
 
-      <a class="card" href="/disimula/">
+      <a class="card" href="/disimula/" data-updated="2026-12-21T23:02:31-03:00">
         <span class="icon">🎭</span>
         <span class="info">
           <span class="title-row">
@@ -1137,7 +1199,7 @@
         <span class="arrow">›</span>
       </a>
 
-      <a class="card" href="/laser-ar/">
+      <a class="card" href="/laser-ar/" data-updated="2026-12-21T23:02:28-03:00">
         <span class="icon">🔫</span>
         <span class="info">
           <span class="title-row">
@@ -2720,6 +2782,129 @@
       }
 
       loadHubLinks();
+
+      // Ordenamiento dinámico de la grilla de juegos (sin recrear nodos DOM)
+      (function initGamesSort() {
+        const gamesGrid = document.getElementById('games-grid');
+        const sortPills = document.getElementById('games-sort-pills');
+        const sortStatus = document.getElementById('games-sort-status');
+        const sortCount = document.getElementById('games-sort-count');
+        if (!gamesGrid || !sortPills) return;
+
+        const SORT_STORAGE_KEY = 'mdp0223.gamesSort';
+        const collator = new Intl.Collator('es', { sensitivity: 'base', ignorePunctuation: true });
+        const dateFmt = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short' });
+        const SORT_LABELS = {
+          default: 'por defecto',
+          'updated-desc': 'por últimos cambios',
+          'alpha-asc': 'alfabéticamente de A a Z',
+          'alpha-desc': 'alfabéticamente de Z a A',
+          'mr-first': 'con Realidad Mixta primero',
+          'multi-first': 'con Multijugador y Móvil primero'
+        };
+
+        const cards = Array.from(gamesGrid.querySelectorAll(':scope > .card')).map((node, index) => {
+          const title = (node.querySelector('strong')?.textContent || '').trim();
+          const updatedIso = node.dataset.updated || '';
+          const updatedMs = updatedIso ? Date.parse(updatedIso) || 0 : 0;
+          const badges = Array.from(node.querySelectorAll('.badge')).map((b) => (b.textContent || '').trim().toLowerCase());
+          const hasMr = Boolean(node.querySelector('.badge.mr'));
+          const hasMulti = badges.some((t) => t.includes('móvil') || t.includes('online'));
+
+          if (updatedMs > 0) {
+            const titleRow = node.querySelector('.title-row');
+            if (titleRow && !titleRow.querySelector('.badge.updated')) {
+              const badge = document.createElement('span');
+              badge.className = 'badge updated';
+              badge.textContent = `🕒 ${dateFmt.format(new Date(updatedMs))}`;
+              titleRow.append(badge);
+            }
+          }
+
+          return { node, index, title, updatedMs, hasMr, hasMulti };
+        });
+
+        if (sortCount) {
+          sortCount.textContent = `${cards.length} juegos`;
+        }
+
+        function reorderNodes(container, orderedNodes) {
+          const move = Object.hasOwn(Element.prototype, 'moveBefore')
+            ? (n) => container.moveBefore(n, null)
+            : (n) => container.append(n);
+          for (const n of orderedNodes) move(n);
+        }
+
+        function reorderWithTransition(container, orderedNodes, animate) {
+          const update = () => reorderNodes(container, orderedNodes);
+          if (!animate) {
+            update();
+            return;
+          }
+          if (typeof container.startViewTransition === 'function') {
+            container.startViewTransition(update);
+          } else if (typeof document.startViewTransition === 'function') {
+            document.startViewTransition(update);
+          } else {
+            update();
+          }
+        }
+
+        function computeOrder(mode) {
+          const list = cards.slice();
+          switch (mode) {
+            case 'updated-desc':
+              list.sort((a, b) => (b.updatedMs - a.updatedMs) || (a.index - b.index));
+              break;
+            case 'alpha-asc':
+              list.sort((a, b) => collator.compare(a.title, b.title) || (a.index - b.index));
+              break;
+            case 'alpha-desc':
+              list.sort((a, b) => collator.compare(b.title, a.title) || (a.index - b.index));
+              break;
+            case 'mr-first':
+              list.sort((a, b) => (Number(b.hasMr) - Number(a.hasMr)) || (a.index - b.index));
+              break;
+            case 'multi-first':
+              list.sort((a, b) => (Number(b.hasMulti) - Number(a.hasMulti)) || (a.index - b.index));
+              break;
+            case 'default':
+            default:
+              list.sort((a, b) => a.index - b.index);
+              break;
+          }
+          return list.map((item) => item.node);
+        }
+
+        function applySort(mode, { animate = true, announce = true, persist = true } = {}) {
+          const validMode = Object.hasOwn(SORT_LABELS, mode) ? mode : 'default';
+          const orderedNodes = computeOrder(validMode);
+          gamesGrid.dataset.sort = validMode;
+          reorderWithTransition(gamesGrid, orderedNodes, animate);
+
+          for (const pill of sortPills.querySelectorAll('button[data-sort]')) {
+            pill.setAttribute('aria-pressed', String(pill.dataset.sort === validMode));
+          }
+          if (persist) {
+            try { localStorage.setItem(SORT_STORAGE_KEY, validMode); } catch {}
+          }
+          if (announce && sortStatus) {
+            sortStatus.textContent = `Ordenado ${SORT_LABELS[validMode]}, ${orderedNodes.length} juegos.`;
+          }
+        }
+
+        sortPills.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-sort]');
+          if (!btn) return;
+          applySort(btn.dataset.sort, { animate: true, announce: true, persist: true });
+        });
+
+        let savedSort = 'default';
+        try { savedSort = localStorage.getItem(SORT_STORAGE_KEY) || 'default'; } catch {}
+        if (savedSort && savedSort !== 'default' && Object.hasOwn(SORT_LABELS, savedSort)) {
+          applySort(savedSort, { animate: false, announce: false, persist: false });
+        }
+      })();
 
       if (/OculusBrowser|Meta Quest|Quest\s*[23]/i.test(navigator.userAgent || '')) {
         document.body.classList.add('is-quest-browser');
