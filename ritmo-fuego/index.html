@@ -55,11 +55,14 @@
     .hud-btn { pointer-events: auto; background: rgba(15, 23, 42, 0.9); color: var(--text); border: 1.5px solid rgba(148, 163, 184, 0.35); border-radius: 12px; padding: 8px 12px; font: 800 13px/1 system-ui, sans-serif; cursor: pointer; }
     #banner { position: fixed; left: 50%; top: 72px; transform: translateX(-50%); background: rgba(15, 20, 34, 0.92); border: 2px solid #f43f5e; color: #ffe4e6; border-radius: 999px; padding: 8px 20px; font-weight: 900; font-size: 15px; z-index: 15; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
     #banner.show { opacity: 1; }
+    #hit-flash { position: fixed; inset: 0; pointer-events: none; z-index: 18; opacity: 0; background: radial-gradient(circle at center, rgba(244,63,94,0) 42%, rgba(225,29,72,0.78) 100%); transition: opacity 0.14s; }
+    #hit-flash.hit { opacity: 1; }
     #crosshair { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid rgba(244,63,94,0.85); border-radius: 50%; pointer-events: none; z-index: 10; display: none; }
   </style>
-  <script type="module" crossorigin src="./assets/index-5-2rypX4.js"></script>
+  <script type="module" crossorigin src="./assets/index-X2jiYgAD.js"></script>
 </head>
 <body>
+  <div id="hit-flash"></div>
   <div id="crosshair"></div>
   <div id="hud-2d" class="hidden">
     <div class="hud-pill">
@@ -99,9 +102,14 @@
           </select>
         </div>
         <div class="opt-box">
-          <label>Opciones</label>
+          <label for="sel-lives">Vidas / Opciones</label>
+          <select id="sel-lives" style="margin-bottom:6px;">
+            <option value="3" selected>❤️ 3 vidas (Desafío)</option>
+            <option value="5">❤️ 5 vidas (Normal)</option>
+            <option value="10">❤️ 10 vidas (Relajado)</option>
+            <option value="0">♾️ Vidas ilimitadas (Solo Cardio)</option>
+          </select>
           <label class="check-row"><input type="checkbox" id="chk-dual" checked><span>Doble pistola (Dual Wield)</span></label>
-          <label class="check-row"><input type="checkbox" id="chk-god"><span>Sin daño (Solo Cardio)</span></label>
         </div>
       </div>
       <div id="record-bar" class="lead" style="color:#fde047;font-size:13px;margin-bottom:8px;"></div>

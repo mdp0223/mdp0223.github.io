@@ -214,10 +214,25 @@
       text-align: center;
     }
     #banner-2d.show { opacity: 1; }
+    #hit-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 18;
+      opacity: 0;
+      background: radial-gradient(circle at center, rgba(244,63,94,0) 40%, rgba(225,29,72,0.78) 100%);
+      transition: opacity 0.12s ease-out;
+    }
+    #hit-flash.hit { opacity: 1; }
+    #hit-flash.good {
+      background: radial-gradient(circle at center, rgba(52,211,153,0) 55%, rgba(52,211,153,0.45) 100%);
+      opacity: 1;
+    }
   </style>
-  <script type="module" crossorigin src="./assets/index-C3MWHAaV.js"></script>
+  <script type="module" crossorigin src="./assets/index-DPYNUja9.js"></script>
 </head>
 <body>
+  <div id="hit-flash"></div>
   <div id="hud-2d" class="hidden">
     <div class="hud-pill" id="hud-stats">
       <span>⚡ <strong id="st-score">0</strong></span>
@@ -280,6 +295,16 @@
             <input type="checkbox" id="chk-low-impact">
             <span>Bajo impacto (sin saltos)</span>
           </label>
+        </div>
+
+        <div class="opt-box">
+          <label for="sel-lives">Vidas</label>
+          <select id="sel-lives">
+            <option value="3">❤️ 3 vidas (Desafío)</option>
+            <option value="5" selected>❤️ 5 vidas (Normal)</option>
+            <option value="10">❤️ 10 vidas (Relajado)</option>
+            <option value="0">♾️ Vidas ilimitadas (Solo Cardio)</option>
+          </select>
         </div>
       </div>
 
