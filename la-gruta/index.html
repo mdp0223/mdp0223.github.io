@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>La Gruta · Espeleología VR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #05080d;
+      --panel: rgba(8, 13, 20, 0.9);
+      --ink: #e8eef4;
+      --dim: #8ea0b5;
+      --amber: #f59e3d;
+      --cyan: #48d6d2;
+      --emerald: #4ade80;
+      --danger: #f87171;
+      --line: rgba(142, 160, 181, 0.22);
+      --display: 'Cinzel', Georgia, serif;
+      --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+      color-scheme: dark;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--mono);
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay de menú inicial */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+      background: linear-gradient(95deg, rgba(4, 7, 12, 0.94) 0%, rgba(4, 7, 12, 0.84) 48%, rgba(4, 7, 12, 0.25) 100%);
+      overflow-y: auto;
+    }
+    .card {
+      width: min(560px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 24px 26px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      backdrop-filter: blur(10px);
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .back-link {
+      color: var(--amber);
+      text-decoration: none;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid rgba(245, 158, 61, 0.45);
+      background: rgba(245, 158, 61, 0.08);
+      padding: 7px 12px;
+      border-radius: 3px;
+    }
+    .back-link:hover { background: rgba(245, 158, 61, 0.2); }
+    .badge {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+    h1 {
+      margin: 0;
+      font: 800 clamp(38px, 6vw, 56px)/0.95 var(--display);
+      letter-spacing: 0.04em;
+      color: #f4f7fb;
+      text-shadow: 0 0 28px rgba(72, 214, 210, 0.22);
+    }
+    .subtitle {
+      margin: -6px 0 0;
+      font-size: 13px;
+      color: var(--amber);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .lead {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #cad5e2;
+    }
+    .stages {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 520px) { .stages { grid-template-columns: 1fr; } }
+    .stage-pill {
+      padding: 9px 11px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.025);
+      font-size: 11.5px;
+      line-height: 1.35;
+    }
+    .stage-pill strong {
+      display: block;
+      color: var(--cyan);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 2px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 4px;
+    }
+    .btn {
+      flex: 1 1 180px;
+      padding: 13px 16px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+      font: 600 13px/1.2 var(--mono);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background: linear-gradient(135deg, #0f766e, #0ea5a4);
+      border-color: rgba(72, 214, 210, 0.7);
+      color: #031517;
+      font-weight: 700;
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-secondary {
+      background: rgba(245, 158, 61, 0.12);
+      border-color: rgba(245, 158, 61, 0.55);
+      color: var(--amber);
+    }
+    .btn-secondary:hover { background: rgba(245, 158, 61, 0.22); }
+    .controls-hint {
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--dim);
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+    }
+    .controls-hint kbd {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      padding: 1px 5px;
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    #xr-status {
+      font-size: 11.5px;
+      color: var(--dim);
+    }
+
+    /* HUD 2D de escritorio */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .hud-top {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .hud-box {
+      background: rgba(5, 9, 15, 0.76);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 10px 14px;
+      backdrop-filter: blur(6px);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .hud-biome {
+      color: var(--cyan);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .hud-depth {
+      color: var(--amber);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .hud-prompt {
+      position: absolute;
+      bottom: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(6, 11, 18, 0.88);
+      border: 1px solid rgba(72, 214, 210, 0.55);
+      color: #e6fffe;
+      padding: 10px 18px;
+      border-radius: 4px;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      text-align: center;
+      max-width: min(520px, 90vw);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+    }
+    .hud-toast {
+      position: absolute;
+      top: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 35, 0.9);
+      border: 1px solid rgba(245, 158, 61, 0.6);
+      color: var(--amber);
+      padding: 8px 16px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      text-align: center;
+    }
+    .crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 10px;
+      height: 10px;
+      margin: -5px 0 0 -5px;
+      border: 1.5px solid rgba(232, 238, 244, 0.72);
+      border-radius: 50%;
+      box-shadow: 0 0 8px rgba(72, 214, 210, 0.45);
+    }
+    .hud-bar {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      background: rgba(5, 9, 15, 0.76);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 7px 14px;
+      font-size: 11px;
+      color: var(--dim);
+    }
+    .hud-bar b { color: var(--ink); }
+
+    /* Modal de expedición completada */
+    #victory-overlay {
+      justify-content: center;
+      background: rgba(3, 6, 11, 0.86);
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .stat-item {
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .stat-item span {
+      display: block;
+      font-size: 11px;
+      color: var(--dim);
+      text-transform: uppercase;
+    }
+    .stat-item strong {
+      font-size: 20px;
+      color: var(--cyan);
+    }
+  </style>
+  <script type="module" crossorigin src="./assets/index-BWKRn48a.js"></script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Pantalla de inicio -->
+  <section id="start-overlay" class="overlay">
+    <div class="card">
+      <div class="topbar">
+        <a class="back-link" href="/">← Volver al Hub</a>
+        <span class="badge">WebXR · Meta Quest 3</span>
+      </div>
+
+      <div>
+        <h1>LA GRUTA</h1>
+        <p class="subtitle">Expedición: Descenso a la Sima Azul</p>
+      </div>
+
+      <p class="lead">
+        Adentrate en una red de cavernas húmedas y pasajes sinuosos. Iluminá abismos con tu linterna y bengalas,
+        agachate en gateras estrechas, picá roca fracturada, escalá cornisas y descendé en rapel hacia la Catedral del Cenote.
+      </p>
+
+      <div class="stages">
+        <div class="stage-pill">
+          <strong>1 · Boca y Gatera Húmeda</strong>
+          Picar derrumbe y agacharse bajo techo bajo con arroyo.
+        </div>
+        <div class="stage-pill">
+          <strong>2 · Cornisa del Abismo</strong>
+          Tirar bengalas al vacío y escalar salientes con tiza.
+        </div>
+        <div class="stage-pill">
+          <strong>3 · Catedral del Cenote</strong>
+          Vista monumental con cascada de luz, rapel y tirolesa.
+        </div>
+        <div class="stage-pill">
+          <strong>4 · Santuario Cristalino</strong>
+          Geoda bioluminiscente final y activación de baliza.
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="btn-enter-vr" class="btn btn-primary" type="button">Entrar en VR</button>
+        <button id="btn-play-desktop" class="btn btn-secondary" type="button">Explorar en PC (3D)</button>
+      </div>
+
+      <div id="xr-status">Comprobando soporte WebXR...</div>
+
+      <div class="controls-hint">
+        <b>VR (Quest 3):</b> Mano izq. linterna (<kbd>X</kbd> modo) · Mano der. piqueta (golpe físico) · <kbd>A</kbd>/Gatillo bengala · <kbd>B</kbd> baliza · <kbd>Grip</kbd> escalar/rapel · <kbd>Y</kbd> o palma izq. Menú.<br>
+        <b>PC:</b> <kbd>WASD</kbd> mover · <kbd>Mouse</kbd> mirar · <kbd>Click</kbd> picar · <kbd>G</kbd> bengala · <kbd>F</kbd> linterna · <kbd>Q</kbd> baliza · <kbd>E</kbd> escalar · <kbd>R</kbd> rapel/tirolesa · <kbd>C</kbd> agacharse · <kbd>Esc</kbd> pausa.
+      </div>
+    </div>
+  </section>
+
+  <!-- HUD escritorio -->
+  <div id="hud" hidden>
+    <div class="hud-top">
+      <div class="hud-box">
+        <div id="hud-biome" class="hud-biome">Boca de la Gruta</div>
+        <div id="hud-depth" class="hud-depth">Profundidad: 0.0 m · Progreso: 0%</div>
+      </div>
+      <div class="hud-box" style="text-align:right">
+        <div id="hud-gear">Linterna: ALTA · Bengalas: ∞</div>
+        <div id="hud-counters">Rocas: 0/2 · Balizas: 0</div>
+      </div>
+    </div>
+
+    <div id="hud-toast" class="hud-toast" hidden></div>
+    <div class="crosshair"></div>
+    <div id="hud-prompt" class="hud-prompt" hidden></div>
+
+    <div class="hud-bar">
+      <span><b>Click</b> Picar</span>
+      <span><b>G</b> Bengala</span>
+      <span><b>F</b> Linterna</span>
+      <span><b>Q</b> Baliza</span>
+      <span><b>E</b> Escalar</span>
+      <span><b>R</b> Rapel / Tirolesa</span>
+      <span><b>C</b> Agacharse</span>
+    </div>
+  </div>
+
+  <!-- Pantalla de expedición completada -->
+  <section id="victory-overlay" class="overlay" hidden>
+    <div class="card">
+      <div class="topbar">
+        <a class="back-link" href="/">← Volver al Hub</a>
+        <span class="badge" style="color:var(--emerald)">Expedición Completada</span>
+      </div>
+      <h1>SIMA AZUL CONQUISTADA</h1>
+      <p class="lead">Activaste la baliza maestra del Santuario de los Cristales y completaste el descenso por La Gruta.</p>
+      <div class="stats-grid">
+        <div class="stat-item"><span>Tiempo</span><strong id="stat-time">00:00</strong></div>
+        <div class="stat-item"><span>Profundidad máx.</span><strong id="stat-depth">0 m</strong></div>
+        <div class="stat-item"><span>Bengalas lanzadas</span><strong id="stat-flares">0</strong></div>
+        <div class="stat-item"><span>Balizas colocadas</span><strong id="stat-beacons">0</strong></div>
+      </div>
+      <div class="actions">
+        <button id="btn-restart" class="btn btn-primary" type="button">Repetir Expedición</button>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>
