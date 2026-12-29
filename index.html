@@ -1002,6 +1002,18 @@
       <p id="quest-adb-tip" class="qr-tip">Aplicá presets gráficos, modo 60 Hz sin judder para video/streaming o Private DNS sin anuncios directo desde tu PC.</p>
     </section>
 
+    <!-- Resumen Cardio VR/MR global (/shared/cardio-core.js) -->
+    <section id="cardio-profile-panel" class="map-panel" aria-label="Resumen Cardio VR/MR">
+      <div class="map-panel-head">
+        <h2>🔥 Mi Perfil Cardio VR/MR</h2>
+        <span id="cardio-today-badge" class="qr-status">0 kcal hoy</span>
+      </div>
+      <div class="map-panel-controls" style="justify-content:space-between;gap:12px;">
+        <p id="cardio-summary-text" class="qr-tip" style="margin:0;color:var(--text);">Hoy: <strong>0 kcal</strong> · <strong>0 min</strong> · <strong>0 sesiones</strong> &nbsp;|&nbsp; Total acumulado: <strong>0 kcal</strong> · <strong>0 min</strong> · <strong>0 sesiones</strong></p>
+        <button id="btn-cardio-reset" class="qr-btn" type="button" title="Reiniciar contador local de cardio">↺ Reiniciar</button>
+      </div>
+    </section>
+
     <div class="games-sort-bar" aria-label="Ordenar juegos">
       <div class="games-sort-head">
         <span class="games-sort-label">Ordenar por</span>
@@ -1019,7 +1031,7 @@
     </div>
 
     <section id="games-grid" class="grid" data-sort="default" aria-label="Juegos en desarrollo">
-      <a class="card" href="/via-libre/" data-updated="2026-12-29T17:52:20-03:00">
+      <a class="card" href="/via-libre/" data-updated="2026-12-29T20:25:00-03:00">
         <span class="icon">🚆</span>
         <span class="info">
           <span class="title-row">
@@ -1028,7 +1040,7 @@
             <span class="badge vr">VR</span>
             <span class="badge hand">🖐️ Manos</span>
           </span>
-          <p>Cardio runner en vías de tren: esquivá a los costados, hacé sentadillas, saltá, estirá brazos por recompensas, rompé cajas a piñas y lanzá orbes a palancas y drones. 4 biomas y 5 niveles.</p>
+          <p>Cardio runner PBR en vías anchas: esquivá trenes, sentadillas, saltos, alcance lateral/alto, piñas, orbes lanzables y nuevo <b>Modo Muros de Siluetas</b>. 5 niveles + vidas configurables.</p>
         </span>
         <span class="arrow">›</span>
       </a>
@@ -1060,7 +1072,7 @@
         <span class="arrow">›</span>
       </a>
 
-      <a class="card" href="/ritmo-fuego/" data-updated="2026-12-29T17:52:20-03:00">
+      <a class="card" href="/ritmo-fuego/" data-updated="2026-12-29T20:25:00-03:00">
         <span class="icon">🔫</span>
         <span class="info">
           <span class="title-row">
@@ -1069,7 +1081,7 @@
             <span class="badge mr">MR</span>
             <span class="badge hand">🖐️ Manos</span>
           </span>
-          <p>Acción cardio estilo Pistol Whip en gráficos PBR fotorrealistas: avanzá al ritmo del beat, esquivá balas trazadoras con el cuerpo y sentadillas, dispará con 1 o 2 manos y golpeá enemigos cuerpo a cuerpo.</p>
+          <p>Acción cardio estilo Pistol Whip PBR: cobertura + escudo táctico, nuevos modos <b>Tiempo Bala Matrix</b> y <b>Arena 360° MR</b>, retículas claras y golpe cuerpo a cuerpo.</p>
         </span>
         <span class="arrow">›</span>
       </a>
@@ -2904,6 +2916,39 @@
         if (savedSort && savedSort !== 'default' && Object.hasOwn(SORT_LABELS, savedSort)) {
           applySort(savedSort, { animate: false, announce: false, persist: false });
         }
+      })();
+
+      // Global Cardio VR/MR Profile panel reader
+      (() => {
+        const KEY = 'vr_cardio_profile_v1';
+        const badge = document.getElementById('cardio-today-badge');
+        const summary = document.getElementById('cardio-summary-text');
+        const btnReset = document.getElementById('btn-cardio-reset');
+        function todayKey() {
+          const d = new Date();
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+        function render() {
+          if (!badge || !summary) return;
+          let p = { todayDate: todayKey(), todayKcal: 0, todayMinutes: 0, todaySessions: 0, totalKcal: 0, totalMinutes: 0, totalSessions: 0 };
+          try {
+            const raw = localStorage.getItem(KEY);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              p = { ...p, ...parsed };
+              if (p.todayDate !== todayKey()) {
+                p.todayKcal = 0; p.todayMinutes = 0; p.todaySessions = 0;
+              }
+            }
+          } catch {}
+          badge.textContent = `${Math.round(p.todayKcal || 0)} kcal hoy`;
+          summary.innerHTML = `Hoy: <strong>${Math.round(p.todayKcal || 0)} kcal</strong> · <strong>${(p.todayMinutes || 0).toFixed(1)} min</strong> · <strong>${p.todaySessions || 0} ses.</strong> &nbsp;|&nbsp; Total: <strong>${Math.round(p.totalKcal || 0)} kcal</strong> · <strong>${(p.totalMinutes || 0).toFixed(1)} min</strong> · <strong>${p.totalSessions || 0} ses.</strong>`;
+        }
+        btnReset?.addEventListener('click', () => {
+          try { localStorage.removeItem(KEY); } catch {}
+          render();
+        });
+        render();
       })();
 
       if (/OculusBrowser|Meta Quest|Quest\s*[23]/i.test(navigator.userAgent || '')) {

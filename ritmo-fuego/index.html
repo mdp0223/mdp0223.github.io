@@ -59,7 +59,7 @@
     #hit-flash.hit { opacity: 1; }
     #crosshair { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid rgba(244,63,94,0.85); border-radius: 50%; pointer-events: none; z-index: 10; display: none; }
   </style>
-  <script type="module" crossorigin src="./assets/index-X2jiYgAD.js"></script>
+  <script type="module" crossorigin src="./assets/index-5aAJZbhq.js"></script>
 </head>
 <body>
   <div id="hit-flash"></div>
@@ -72,6 +72,7 @@
       <span>🎯 <strong id="st-kills">0</strong></span>
       <span>💨 Esquives <strong id="st-dodges">0</strong></span>
       <span>⏱️ <strong id="st-time">0:00</strong></span>
+      <span id="pill-extra" hidden><strong id="st-extra"></strong></span>
     </div>
     <button class="hud-btn" id="btn-menu-2d" type="button">☰ Menú</button>
   </div>
@@ -96,6 +97,8 @@
             <option value="level:1">Nivel 1 · Calentamiento (116 BPM)</option>
             <option value="level:2" selected>Nivel 2 · Lluvia de Balas (124 BPM)</option>
             <option value="level:3">Nivel 3 · John Wick Turbo (134 BPM)</option>
+            <option value="bullettime">⏱️ Tiempo Bala Matrix (Tu movimiento = Velocidad)</option>
+            <option value="arena360">🏟️ Arena 360° (Enemigos todo alrededor · Ideal MR)</option>
             <option value="routine:3">⏱️ Cardio Acción 3 min</option>
             <option value="routine:5">⏱️ Cardio Acción 5 min</option>
             <option value="endless">♾️ Modo Infinito</option>
@@ -121,7 +124,7 @@
       </div>
       <p class="lead" style="margin:12px 0 0;font-size:13px;">
         <b>Quest 3:</b> Dispará con <b>Gatillo</b> (o pellizco) a los objetivos con <b>retícula luminosa</b> · <b>Agachate detrás de bloques de hormigón</b> o mantené <b>Grip</b> para levantar el <b>Escudo Táctico</b> y bloquear balas · <b>Pegá piña</b> cuerpo a cuerpo.<br>
-        <b>PC:</b> Apuntá con <b>Mouse + Click</b> · <b>A/D</b> esquivar · <b>S</b> cubrirse/sentadilla · <b>Espacio</b> escudo táctico · <b>F</b> golpe.
+        <b>PC:</b> Apuntá con <b>Mouse + Click</b> · <b>A/D</b> esquivar · <b>Q/E</b> girar 360° (Arena) · <b>S</b> cubrirse/sentadilla · <b>Espacio</b> escudo táctico · <b>F</b> golpe.
       </p>
     </div>
   </div>
