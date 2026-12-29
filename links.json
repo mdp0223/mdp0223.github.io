@@ -8,7 +8,47 @@
       "url": "https://moonrider.xyz/",
       "category": "game",
       "icon": "🎵",
-      "description": "Clásico juego rítmico WebXR estilo Beat Saber con cientos de canciones directo en el navegador."
+      "description": "Clásico juego rítmico WebXR estilo Beat Saber con cientos de canciones directo en el navegador (ideal Punch Mode para cardio)."
+    },
+    {
+      "id": "towermax-fitness",
+      "title": "Towermax Fitness (Cardio WebXR)",
+      "url": "https://towermax.fitness/",
+      "category": "game",
+      "icon": "🏃",
+      "description": "Suite de minijuegos WebXR de cardio, reflejos, esquive y sentadillas jugable directo en Meta Quest Browser."
+    },
+    {
+      "id": "vrworkout-quest",
+      "title": "VRWorkout (Gratis · Cardio sin controles)",
+      "url": "https://vrworkout.at/",
+      "category": "store",
+      "icon": "💪",
+      "description": "Cardio de cuerpo completo gratis para Quest con hand-tracking: sentadillas, saltos, sprints en el lugar y esquive."
+    },
+    {
+      "id": "ultra-real-runner",
+      "title": "Ultra Real Runner (SideQuest Gratis)",
+      "url": "https://sidequestvr.com/apps/none/0/rating?search=Ultra+Real+Runner",
+      "category": "store",
+      "icon": "⚡",
+      "description": "Runner sci-fi de cardio en SideQuest: corrés en el lugar, saltás barreras y te agachás para esquivar drones."
+    },
+    {
+      "id": "city-run-vr",
+      "title": "City Run VR Ultimate (SideQuest Gratis)",
+      "url": "https://sidequestvr.com/apps/none/0/rating?search=City+Run+VR+Ultimate",
+      "category": "store",
+      "icon": "🏙️",
+      "description": "Trote cardio en el lugar (1.5 m) con hand-tracking y métricas tipo smartwatch en SideQuest."
+    },
+    {
+      "id": "itch-webxr-free",
+      "title": "Itch.io — WebXR Gratis en navegador",
+      "url": "https://itch.io/games/free/platform-web/tag-webxr",
+      "category": "itch",
+      "icon": "🕹️",
+      "description": "Juegos y prototipos WebXR gratuitos jugables directo en el Quest Browser sin instalar APK."
     },
     {
       "id": "brushworkvr",
