@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#161421">
+  <title>Duelo 360° — Espada y Escudo VR/MR</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #12111d;
+      --panel: rgba(20, 18, 34, 0.92);
+      --border: rgba(250, 204, 21, 0.45);
+      --text: #f8fafc;
+      --muted: #b0b3c7;
+      --accent: #facc15;
+    }
+    * { box-sizing: border-box; user-select: none; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, sans-serif; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #overlay {
+      position: fixed; inset: 0; display: grid; place-items: center; padding: 18px;
+      background: radial-gradient(circle at 50% 25%, rgba(234, 179, 8, 0.28), rgba(10, 10, 20, 0.95));
+      z-index: 20; overflow-y: auto;
+    }
+    #overlay.hidden { display: none; }
+    .card {
+      width: min(720px, 100%); background: var(--panel); border: 2px solid var(--border);
+      border-radius: 22px; padding: 22px 24px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(12px);
+    }
+    h1 {
+      margin: 0 0 6px; font-size: clamp(26px, 4vw, 34px); font-weight: 900;
+      background: linear-gradient(90deg, #fde047, #fb923c, #f43f5e);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .lead { margin: 0 0 14px; color: var(--muted); font-size: 15px; }
+    .grid-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .opt-box { background: rgba(10, 10, 20, 0.8); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 14px; padding: 10px 12px; }
+    .opt-box label { display: block; font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+    .opt-box select { width: 100%; background: #1e1c30; color: var(--text); border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 10px; padding: 8px 10px; font: 700 14px/1.2 system-ui, sans-serif; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .btn { flex: 1 1 170px; border: 2px solid transparent; border-radius: 14px; padding: 13px 16px; font: 800 15px/1.2 system-ui, sans-serif; cursor: pointer; }
+    .btn.vr { background: linear-gradient(135deg, #facc15, #fb923c); color: #090d1a; }
+    .btn.mr { background: linear-gradient(135deg, #34d399, #2dd4bf); color: #052e25; }
+    .btn.pc { background: #1e293b; color: var(--text); border-color: rgba(148, 163, 184, 0.35); }
+    .btn.hub { flex: 0 0 auto; background: transparent; color: var(--muted); border-color: rgba(148, 163, 184, 0.25); }
+    #hud-2d { position: fixed; top: 14px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; pointer-events: none; z-index: 12; }
+    #hud-2d.hidden { display: none; }
+    .hud-pill { background: rgba(14, 12, 24, 0.88); border: 1.5px solid var(--border); border-radius: 14px; padding: 8px 14px; font-weight: 800; font-size: 14px; display: flex; gap: 14px; flex-wrap: wrap; }
+    .hud-pill strong { color: #fde047; font-size: 16px; }
+    .hud-btn { pointer-events: auto; background: rgba(15, 23, 42, 0.9); color: var(--text); border: 1.5px solid rgba(148, 163, 184, 0.35); border-radius: 12px; padding: 8px 12px; font: 800 13px/1 system-ui, sans-serif; cursor: pointer; }
+    #banner { position: fixed; left: 50%; top: 72px; transform: translateX(-50%); background: rgba(14, 12, 24, 0.94); border: 2px solid #facc15; color: #fef9c3; border-radius: 999px; padding: 8px 20px; font-weight: 900; font-size: 15px; z-index: 15; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
+    #banner.show { opacity: 1; }
+    #hit-flash { position: fixed; inset: 0; pointer-events: none; z-index: 18; opacity: 0; background: radial-gradient(circle at center, rgba(244,63,94,0) 42%, rgba(225,29,72,0.78) 100%); transition: opacity 0.14s; }
+    #hit-flash.hit { opacity: 1; }
+    #hit-flash.good { background: radial-gradient(circle at center, rgba(52,211,153,0) 55%, rgba(52,211,153,0.45) 100%); opacity: 1; }
+  </style>
+  <script type="module" crossorigin src="./assets/index-CKQUWr8u.js"></script>
+</head>
+<body>
+  <div id="hit-flash"></div>
+  <div id="hud-2d" class="hidden">
+    <div class="hud-pill">
+      <span>⚡ <strong id="st-score">0</strong></span>
+      <span>❤️ <strong id="st-lives">5</strong></span>
+      <span>🛡️ Parries <strong id="st-parries">0</strong></span>
+      <span>⚔️ Bajas <strong id="st-kills">0</strong></span>
+      <span>⏱️ <strong id="st-time">0:00</strong></span>
+    </div>
+    <button class="hud-btn" id="btn-menu-2d" type="button">☰ Menú</button>
+  </div>
+  <div id="banner"></div>
+
+  <div id="overlay">
+    <div class="card">
+      <h1>⚔️ DUELO 360° · Espada &amp; Escudo</h1>
+      <p class="lead">Combate físico en 360° estilo <i>Until You Fall</i> en una arena circular PBR (o en tu living en <b>Realidad Mixta</b>). Girá el cuerpo guiado por el radar/audio 3D, hacé <b>Parry</b> en la línea luminosa, contraatacá cortando fuerte y agachate ante ataques rojos.</p>
+      <div class="grid-opts">
+        <div class="opt-box">
+          <label for="sel-arena">Arena</label>
+          <select id="sel-arena">
+            <option value="coliseo" selected>🏛️ Coliseo Solar (HDRI Día)</option>
+            <option value="atardecer">🌇 Ruinas al Atardecer (HDRI Dusk)</option>
+            <option value="neon">🌃 Arena Neón Nocturna</option>
+          </select>
+        </div>
+        <div class="opt-box">
+          <label for="sel-mode">Duración</label>
+          <select id="sel-mode">
+            <option value="120">⏱️ Duelo 2 min</option>
+            <option value="300">⏱️ Maratón 5 min</option>
+            <option value="endless" selected>♾️ Oleadas Infinitas</option>
+          </select>
+        </div>
+        <div class="opt-box">
+          <label for="sel-lives">Vidas</label>
+          <select id="sel-lives">
+            <option value="3">❤️ 3 vidas (Desafío)</option>
+            <option value="5" selected>❤️ 5 vidas (Normal)</option>
+            <option value="10">❤️ 10 vidas (Relajado)</option>
+            <option value="0">♾️ Vidas ilimitadas (Solo Cardio)</option>
+          </select>
+        </div>
+      </div>
+      <div id="record-bar" class="lead" style="color:#fde047;font-size:13px;margin-bottom:8px;"></div>
+      <div class="actions">
+        <button class="btn vr" id="btn-vr" type="button">🥽 Entrar a la Arena (VR)</button>
+        <button class="btn mr" id="btn-mr" type="button">🏠 Duelo en mi Living (MR)</button>
+        <button class="btn pc" id="btn-pc" type="button">🖥️ Probar en PC (Mouse/Teclado)</button>
+        <button class="btn hub" id="btn-hub" type="button">← Hub</button>
+      </div>
+      <p class="lead" style="margin:12px 0 0;font-size:13px;">
+        <b>Quest 3:</b> <b>Mano derecha = Espada</b> · <b>Mano izquierda = Escudo</b> (mandos o hand-tracking). Interponé espada o escudo sobre la <b>barra dorada/cian</b> para hacer Parry, luego cortá rápido. <b>Barras rojas = agachate o esquivá</b>.<br>
+        <b>PC:</b> <b>Click izq</b> cortar · <b>Click der (mantener)</b> levantar escudo/parry · <b>Q/E</b> girar 360° · <b>S</b> agacharte · <b>A/D</b> paso lateral.
+      </p>
+    </div>
+  </div>
+</body>
+</html>
