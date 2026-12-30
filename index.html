@@ -43,16 +43,63 @@
       flex: 1 1 380px;
       min-width: 0;
     }
+    .header-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
     h1 {
       font-size: clamp(32px, 5vw, 44px);
       font-weight: 800;
       letter-spacing: -0.02em;
-      margin: 0 0 6px;
+      margin: 0;
       color: var(--text);
       display: flex;
       align-items: center;
       flex-wrap: wrap;
       gap: 10px;
+    }
+    .header-refresh-btn {
+      font: 700 15px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+    .header-refresh-btn:hover,
+    .header-refresh-btn:focus-visible {
+      background: var(--card-hover);
+      border-color: var(--accent);
+      outline: none;
+    }
+    .header-refresh-btn:active {
+      transform: scale(0.97);
+    }
+    .header-refresh-btn:disabled {
+      opacity: 0.7;
+      cursor: wait;
+    }
+    .header-refresh-btn .refresh-icon {
+      display: inline-block;
+      line-height: 1;
+    }
+    .header-refresh-btn.is-loading .refresh-icon {
+      animation: refresh-spin 0.8s linear infinite;
+    }
+    @keyframes refresh-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
     }
     .env-pill {
       font-size: 13px;
@@ -895,7 +942,8 @@
     @media (prefers-reduced-motion: reduce) {
       ::view-transition-group(*),
       ::view-transition-old(*),
-      ::view-transition-new(*) {
+      ::view-transition-new(*),
+      .header-refresh-btn.is-loading .refresh-icon {
         animation: none;
       }
     }
@@ -905,10 +953,16 @@
   <main>
     <header>
       <div class="header-text">
-        <h1>
-          <span>🥽 Juegos VR</span>
-          <span id="env-pill" class="env-pill" hidden>🟢 Hub Local</span>
-        </h1>
+        <div class="header-title-row">
+          <h1>
+            <span>🥽 Juegos VR</span>
+            <span id="env-pill" class="env-pill" hidden>🟢 Hub Local</span>
+          </h1>
+          <button id="btn-refresh-page" class="header-refresh-btn" type="button" title="Actualizar la web para ver los últimos cambios" aria-label="Actualizar la web">
+            <span class="refresh-icon" aria-hidden="true">🔄</span>
+            <span class="refresh-label">Actualizar</span>
+          </button>
+        </div>
         <p class="subtitle">Abrí <code>mdp0223.github.io</code> (o escaneá el QR de abajo con el Quest 3) y elegí un juego.</p>
       </div>
     </header>
@@ -1502,6 +1556,37 @@
   <script src="./qr.js"></script>
   <script>
     (() => {
+      try {
+        const cleanUrl = new URL(location.href);
+        if (cleanUrl.searchParams.has('_r')) {
+          cleanUrl.searchParams.delete('_r');
+          history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+        }
+      } catch {}
+
+      const btnRefreshPage = document.getElementById('btn-refresh-page');
+      if (btnRefreshPage) {
+        btnRefreshPage.addEventListener('click', async () => {
+          btnRefreshPage.disabled = true;
+          btnRefreshPage.classList.add('is-loading');
+          const label = btnRefreshPage.querySelector('.refresh-label');
+          if (label) label.textContent = 'Actualizando...';
+          try {
+            if ('caches' in window) {
+              const keys = await caches.keys();
+              await Promise.all(keys.map((k) => caches.delete(k)));
+            }
+          } catch {}
+          try {
+            const nextUrl = new URL(location.href);
+            nextUrl.searchParams.set('_r', String(Date.now()));
+            location.replace(nextUrl.toString());
+          } catch {
+            location.reload();
+          }
+        });
+      }
+
       const qrSmall = document.getElementById('qr-small');
       const qrBig = document.getElementById('qr-big');
       const qrUrlEl = document.getElementById('qr-url');
