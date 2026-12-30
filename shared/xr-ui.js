@@ -50,6 +50,7 @@ export function createSpatialPanel(THREE, {
   followDeadzoneDeg = 22,
   followSpeed = 5.5,
   interactive = true,
+  alwaysOnTop = false,
   renderer = null,
   scene = null,
   accentColor = '#38bdf8'
@@ -64,14 +65,15 @@ export function createSpatialPanel(THREE, {
   const mat = new THREE.MeshBasicMaterial({
     map: texture,
     transparent: true,
-    depthTest: true,
+    depthTest: !alwaysOnTop,
+    depthWrite: !alwaysOnTop,
     side: THREE.DoubleSide
   });
 
   const group = new THREE.Group();
   group.name = `XRSpatialPanel_${title || 'panel'}`;
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.renderOrder = 910;
+  mesh.renderOrder = alwaysOnTop ? 999 : 910;
   group.add(mesh);
   if (scene) scene.add(group);
 
@@ -821,16 +823,17 @@ export function createWristHud(THREE, {
 export function createToastNotifier(THREE, { scene, camera, renderer = null } = {}) {
   const panel = createSpatialPanel(THREE, {
     width: 0.62,
-    height: 0.11,
+    height: 0.13,
     pxWidth: 860,
-    pxHeight: 152,
+    pxHeight: 176,
     title: '',
     mode: 'lazyFollow',
-    distance: 1.35,
-    yOffset: -0.26,
-    followDeadzoneDeg: 18,
-    followSpeed: 7,
+    distance: 1.25,
+    yOffset: -0.24,
+    followDeadzoneDeg: 16,
+    followSpeed: 8,
     interactive: false,
+    alwaysOnTop: true,
     renderer,
     scene,
     accentColor: '#38bdf8'
@@ -838,10 +841,18 @@ export function createToastNotifier(THREE, { scene, camera, renderer = null } = 
   panel.hide();
   let ttl = 0;
 
-  function showToast(text, duration = 2.8, color = '#f8fafc') {
+  function showToast(text, durationOrOpts = 2.8, color = '#f8fafc') {
+    let dur = 2.8;
+    let col = color;
+    if (durationOrOpts && typeof durationOrOpts === 'object') {
+      dur = Number(durationOrOpts.duration) || 2.8;
+      if (durationOrOpts.color) col = durationOrOpts.color;
+    } else if (Number.isFinite(Number(durationOrOpts))) {
+      dur = Number(durationOrOpts);
+    }
     panel.clearWidgets();
-    panel.addText({ id: 'toast', text, color, fontSize: 28, align: 'center', height: 96 });
-    ttl = duration;
+    panel.addText({ id: 'toast', text, color: col, fontSize: 26, align: 'center', height: 112, wrap: true });
+    ttl = Math.max(0.5, dur);
     panel.show(camera);
   }
 

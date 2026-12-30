@@ -33,6 +33,8 @@ export function createSharedXRExperience(THREE, {
   extraMenuActions = [],
   onMenuOpen = null,
   onMenuClose = null,
+  onAutoPause = null,
+  onAutoResume = null,
   onRestart = null,
   onMapChange = null,
   onExitToHub = null
@@ -105,9 +107,53 @@ export function createSharedXRExperience(THREE, {
   };
 
   let activeSession = null;
+  let systemPaused = false;
+  let visibilityHandler = null;
+
+  function triggerAutoPause(reason = 'visible-blurred') {
+    if (systemPaused) return;
+    systemPaused = true;
+    try { audio.ctx?.suspend?.(); } catch {}
+    if (activeSession && !menu.isOpen) menu.open();
+    onAutoPause?.(reason);
+  }
+
+  function triggerAutoResume() {
+    if (!systemPaused) return;
+    systemPaused = false;
+    try { audio.ctx?.resume?.(); } catch {}
+    onAutoResume?.();
+  }
+
+  const docVisibilityHandler = () => {
+    if (typeof document === 'undefined') return;
+    if (document.hidden) {
+      triggerAutoPause('document-hidden');
+    } else if (!activeSession) {
+      triggerAutoResume();
+    }
+  };
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', docVisibilityHandler);
+  }
 
   async function onSessionStart(xrSession, isAR = false) {
+    if (activeSession && visibilityHandler) {
+      try { activeSession.removeEventListener('visibilitychange', visibilityHandler); } catch {}
+    }
     activeSession = xrSession;
+    systemPaused = false;
+    visibilityHandler = () => {
+      if (!activeSession) return;
+      const st = activeSession.visibilityState;
+      if (st && st !== 'visible') {
+        triggerAutoPause(st);
+      } else {
+        triggerAutoResume();
+      }
+    };
+    try { xrSession.addEventListener('visibilitychange', visibilityHandler); } catch {}
+
     configureQuestRenderer(renderer, THREE, { foveation: 1.0 });
     negotiateQuestFrameRate(xrSession);
     audio.unlock();
@@ -118,7 +164,12 @@ export function createSharedXRExperience(THREE, {
   }
 
   function onSessionEnd() {
+    if (activeSession && visibilityHandler) {
+      try { activeSession.removeEventListener('visibilitychange', visibilityHandler); } catch {}
+    }
+    visibilityHandler = null;
     activeSession = null;
+    systemPaused = false;
     if (menu.isOpen) menu.close();
     onboarding.stop();
     mr.onSessionEnd();
@@ -129,14 +180,22 @@ export function createSharedXRExperience(THREE, {
     audio.syncListener(camera);
     const sess = activeSession || renderer?.xr?.getSession?.() || null;
 
+    if (sess && sess.visibilityState && sess.visibilityState !== 'visible') {
+      triggerAutoPause(sess.visibilityState);
+    } else if (sess && sess.visibilityState === 'visible' && systemPaused) {
+      triggerAutoResume();
+    }
+
     hands.update(xrFrame, referenceSpace, stepDt, camera);
     const mrEstimate = mr.update(xrFrame, referenceSpace, stepDt);
     const menuState = menu.update(stepDt, { controllers, xrSession: sess });
     const onboardingState = onboarding.update(stepDt, { camera, hands, controllers, xrSession: sess, menuOpen: menu.isOpen });
-    const locoState = locomotion.update(sess, stepDt, hands);
+    const locoState = systemPaused
+      ? { moving: false, turning: false, motion01: 0 }
+      : locomotion.update(sess, stepDt, hands);
     toast.update(stepDt);
 
-    return { hands, mrEstimate, menuState, onboardingState, locoState };
+    return { hands, mrEstimate, menuState, onboardingState, locoState, systemPaused, paused: systemPaused || menu.isOpen };
   }
 
   return {
@@ -148,6 +207,7 @@ export function createSharedXRExperience(THREE, {
     toast,
     menu,
     onboarding,
+    get isSystemPaused() { return systemPaused; },
     getXRPrefs,
     setXRPrefs,
     buildXRSessionInit,
@@ -155,6 +215,12 @@ export function createSharedXRExperience(THREE, {
     onSessionEnd,
     update,
     dispose() {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', docVisibilityHandler);
+      }
+      if (activeSession && visibilityHandler) {
+        try { activeSession.removeEventListener('visibilitychange', visibilityHandler); } catch {}
+      }
       onboarding.dispose();
       menu.dispose();
       toast.dispose();

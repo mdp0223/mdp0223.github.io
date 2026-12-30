@@ -1045,12 +1045,13 @@ export function mountSharedMapHud(options = {}) {
     'font-family:system-ui,-apple-system,sans-serif',
     'font-size:12px',
     'color:#f1f5f9',
-    'display:flex',
+    'display:none',
     'flex-direction:column',
     'align-items:flex-end',
     'gap:6px',
     'pointer-events:auto'
   ].join(';');
+  wrap.hidden = true;
 
   const pill = document.createElement('div');
   pill.style.cssText = 'background:rgba(15,23,42,0.88);border:1px solid #334155;border-radius:12px;padding:7px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;backdrop-filter:blur(8px);max-width:92vw;';
@@ -1077,7 +1078,7 @@ export function mountSharedMapHud(options = {}) {
 
   const calBox = document.createElement('div');
   calBox.hidden = true;
-  calBox.style.cssText = 'background:rgba(15,23,42,0.95);border:1px solid #38bdf8;border-radius:12px;padding:10px 12px;width:270px;display:flex;flex-direction:column;gap:6px;';
+  calBox.style.cssText = 'background:rgba(15,23,42,0.95);border:1px solid #38bdf8;border-radius:12px;padding:10px 12px;width:270px;display:none;flex-direction:column;gap:6px;';
 
   const makeSlider = (label, min, max, step, key) => {
     const row = document.createElement('label');
@@ -1125,9 +1126,13 @@ export function mountSharedMapHud(options = {}) {
   const sync = (st) => {
     if (!st) {
       wrap.hidden = true;
+      wrap.style.display = 'none';
+      calBox.hidden = true;
+      calBox.style.display = 'none';
       return;
     }
     wrap.hidden = false;
+    wrap.style.display = 'flex';
     titleEl.textContent = `🗺️ ${st.entry.name}`;
     for (const s of sliders) {
       s.input.value = String(st.cal[s.key] ?? 0);
@@ -1136,7 +1141,9 @@ export function mountSharedMapHud(options = {}) {
   };
 
   btnCal.addEventListener('click', () => {
-    calBox.hidden = !calBox.hidden;
+    const opening = calBox.hidden || calBox.style.display === 'none';
+    calBox.hidden = !opening;
+    calBox.style.display = opening ? 'flex' : 'none';
   });
 
   btnCopy.addEventListener('click', async () => {
