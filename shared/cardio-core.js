@@ -201,7 +201,17 @@ export function pulseHaptics(renderer, side = 'both', intensity = 0.8, durationM
   for (const src of session.inputSources) {
     if (side && side !== 'both' && src.handedness !== side) continue;
     try {
-      src.gamepad?.hapticActuators?.[0]?.pulse?.(intensity, durationMs);
+      const actuator = src.gamepad?.hapticActuators?.[0];
+      if (actuator?.pulse) {
+        actuator.pulse(intensity, durationMs);
+      } else if (src.gamepad?.vibrationActuator?.playEffect) {
+        src.gamepad.vibrationActuator.playEffect('dual-rumble', {
+          startDelay: 0,
+          duration: durationMs,
+          strongMagnitude: Math.min(1, Math.max(0, intensity)),
+          weakMagnitude: Math.min(1, Math.max(0, intensity * 0.65))
+        });
+      }
     } catch {}
   }
 }

@@ -590,11 +590,12 @@ export function createSpatialPanel(THREE, {
     for (let i = 0; i < controllers.length; i++) {
       const ctrl = controllers[i];
       if (!ctrl) continue;
-      // Match gamepad by index/handedness
-      let gp = null;
-      const src = sessionSources[i];
-      if (src && !src.hand && src.gamepad) gp = src.gamepad;
-      else if (ctrl.userData?.gamepad) gp = ctrl.userData.gamepad;
+      // Match gamepad by controller's own inputSource first, then fallback by index
+      let gp = ctrl.userData?.inputSource?.gamepad || ctrl.userData?.gamepad || null;
+      if (!gp) {
+        const src = sessionSources[i];
+        if (src && !src.hand && src.gamepad) gp = src.gamepad;
+      }
 
       ctrl.getWorldPosition(tmpOrigin);
       ctrl.getWorldQuaternion(tmpQuat);
@@ -727,12 +728,13 @@ export function createWristHud(THREE, {
     map: tex,
     transparent: true,
     opacity: 0,
-    depthTest: true,
+    depthTest: false,
+    depthWrite: false,
     side: THREE.DoubleSide
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = `XRWristHud_${hand}`;
-  mesh.renderOrder = 905;
+  mesh.renderOrder = 996;
   mesh.visible = false;
   if (scene) scene.add(mesh);
 
@@ -932,6 +934,7 @@ export function createOnboardingFlow(THREE, {
     followDeadzoneDeg: 24,
     followSpeed: 6,
     interactive: true,
+    alwaysOnTop: true,
     renderer,
     scene,
     accentColor
@@ -1218,6 +1221,7 @@ export function createUniversalVRMenu(THREE, {
   locomotion = null,
   mapLoader = null,
   onboarding = null,
+  onOpen = null,
   onResume = null,
   onRestart = null,
   onMapChange = null,
@@ -1240,6 +1244,7 @@ export function createUniversalVRMenu(THREE, {
     distance: 1.18,
     yOffset: -0.02,
     followDeadzoneDeg: 26,
+    alwaysOnTop: true,
     renderer,
     scene
   });
@@ -1473,6 +1478,7 @@ export function createUniversalVRMenu(THREE, {
     rebuild();
     panel.show(camera);
     audio?.playUi?.('open');
+    onOpen?.();
   }
 
   function close() {

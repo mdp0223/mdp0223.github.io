@@ -56,16 +56,17 @@
     #hit-flash.hit { opacity: 1; }
     #hit-flash.good { background: radial-gradient(circle at center, rgba(52,211,153,0) 55%, rgba(52,211,153,0.45) 100%); opacity: 1; }
   </style>
-  <script type="module" crossorigin src="./assets/index-CrK1rdXP.js"></script>
+  <script type="module" crossorigin src="./assets/index-Dr2apbMj.js"></script>
 </head>
 <body>
   <div id="hit-flash"></div>
   <div id="hud-2d" class="hidden">
     <div class="hud-pill">
+      <span>🌊 Ola <strong id="st-wave">1</strong></span>
       <span>⚡ <strong id="st-score">0</strong></span>
       <span>❤️ <strong id="st-lives">5</strong></span>
-      <span>🛡️ Parries <strong id="st-parries">0</strong></span>
-      <span>⚔️ Bajas <strong id="st-kills">0</strong></span>
+      <span>🛡️ <strong id="st-parries">0</strong></span>
+      <span>⚔️ <strong id="st-kills">0</strong></span>
       <span>⏱️ <strong id="st-time">0:00</strong></span>
     </div>
     <button class="hud-btn" id="btn-menu-2d" type="button">☰ Menú</button>
@@ -74,8 +75,8 @@
 
   <div id="overlay">
     <div class="card">
-      <h1>⚔️ DUELO 360° · Espada &amp; Escudo</h1>
-      <p class="lead">Combate físico 360° hiper-detallado en un <b>Coliseo Romano PBR</b> (arena, columnas, arcos, estandartes y braseros con fuego real, o tu living en <b>Realidad Mixta</b>). Gladiadores articulados con armadura real, escudo <i>kite</i>, espada forjada con estela de corte, <i>Parry</i> y empujón de escudo.</p>
+      <h1>⚔️ DUELO 360° · Armas &amp; Escudo <small style="font-size:13px;color:#94a3b8;font-weight:700;">v0.3.0</small></h1>
+      <p class="lead">Combate físico 360° por oleadas en un <b>Coliseo Romano PBR</b> (o tu living en <b>Realidad Mixta</b>). Gladiadores, centuriones, sombras y <b>arqueros con flechas bloqueables</b>. Elegí y cambiá entre <b>Espada</b>, <b>Maza</b> o <b>Lanza</b> en vivo.</p>
       <div class="grid-opts">
         <div class="opt-box">
           <label for="sel-arena">Arena</label>
@@ -91,6 +92,14 @@
             <option value="120">⏱️ Duelo 2 min</option>
             <option value="300">⏱️ Maratón 5 min</option>
             <option value="endless" selected>♾️ Oleadas Infinitas</option>
+          </select>
+        </div>
+        <div class="opt-box">
+          <label for="sel-weapon">Arma inicial</label>
+          <select id="sel-weapon">
+            <option value="espada" selected>⚔️ Espada Forjada (Balance)</option>
+            <option value="maza">🔨 Maza Ornada (Rompe-guardia)</option>
+            <option value="lanza">🔱 Lanza Romana (Largo alcance)</option>
           </select>
         </div>
         <div class="opt-box">
@@ -111,8 +120,8 @@
         <button class="btn hub" id="btn-hub" type="button">← Hub</button>
       </div>
       <p class="lead" style="margin:12px 0 0;font-size:13px;">
-        <b>Quest 3:</b> <b>Mano derecha = Espada forjada</b> · <b>Mano izquierda = Escudo real</b> (mandos o hand-tracking). Interponé espada o escudo sobre el <b>arco dorado/cian</b> para hacer Parry, empujá rápido con el escudo para aturdir y luego cortá fuerte. <b>Arcos rojos = agachate o esquivá</b>.<br>
-        <b>PC:</b> Mové el <b>Mouse</b> para apuntar · <b>Click izq</b> cortar · <b>Click der (mantener)</b> levantar escudo · <b>F</b> empujón de escudo · <b>Q/E</b> girar 360° · <b>S</b> agacharte · <b>A/D</b> paso lateral.
+        <b>Quest 3:</b> <b>Mano derecha = Arma</b> · <b>Mano izquierda = Escudo</b> · Botón <b>A/B</b> cambia arma en vivo. Interponé arma o escudo sobre el <b>arco dorado/cian</b> para Parry o frenar flechas, empujá hacia adelante con el escudo para aturdir. <b>Arcos rojos = agachate o esquivá</b>.<br>
+        <b>PC:</b> <b>Mouse</b> apuntar · <b>Click izq</b> cortar · <b>Click der</b> escudo · <b>F</b> empujón · <b>1/2/3 o R</b> cambiar arma · <b>Q/E</b> girar · <b>S</b> agacharte · <b>A/D</b> paso lateral.
       </p>
     </div>
   </div>

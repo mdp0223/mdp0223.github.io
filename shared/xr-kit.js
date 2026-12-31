@@ -35,6 +35,7 @@ export function createSharedXRExperience(THREE, {
   onMenuClose = null,
   onAutoPause = null,
   onAutoResume = null,
+  onRecenter = null,
   onRestart = null,
   onMapChange = null,
   onExitToHub = null
@@ -59,7 +60,17 @@ export function createSharedXRExperience(THREE, {
         vignette,
         canMove: () => !menu?.isOpen
       })
-    : { update: (_s, dt) => { vignette.update(dt, 0); return { moving: false, turning: false, motion01: 0 }; }, recenter: () => {}, dispose: () => {} };
+    : {
+        update: (_s, dt) => { vignette.update(dt, 0); return { moving: false, turning: false, motion01: 0 }; },
+        recenter: (cam) => {
+          if (typeof onRecenter === 'function') {
+            onRecenter(cam || camera);
+          } else if (playerRig && (cam || camera)) {
+            playerRig.position.x = -(cam || camera).position.x;
+          }
+        },
+        dispose: () => {}
+      };
 
   const mr = createMRRealismManager(THREE, renderer, scene, {
     directionalLight,
@@ -94,17 +105,12 @@ export function createSharedXRExperience(THREE, {
     mapLoader,
     onboarding,
     extraActions: extraMenuActions,
+    onOpen: () => onMenuOpen?.(),
     onResume: () => onMenuClose?.(),
     onRestart,
     onMapChange,
     onExitToHub
   });
-
-  const origOpen = menu.open;
-  menu.open = () => {
-    origOpen();
-    onMenuOpen?.();
-  };
 
   let activeSession = null;
   let systemPaused = false;
@@ -113,7 +119,7 @@ export function createSharedXRExperience(THREE, {
   function triggerAutoPause(reason = 'visible-blurred') {
     if (systemPaused) return;
     systemPaused = true;
-    try { audio.ctx?.suspend?.(); } catch {}
+    try { audio.context?.suspend?.(); } catch {}
     if (activeSession && !menu.isOpen) menu.open();
     onAutoPause?.(reason);
   }
@@ -121,7 +127,7 @@ export function createSharedXRExperience(THREE, {
   function triggerAutoResume() {
     if (!systemPaused) return;
     systemPaused = false;
-    try { audio.ctx?.resume?.(); } catch {}
+    try { audio.context?.resume?.(); } catch {}
     onAutoResume?.();
   }
 
@@ -133,8 +139,24 @@ export function createSharedXRExperience(THREE, {
       triggerAutoResume();
     }
   };
+  const winBlurHandler = () => {
+    if (typeof document === 'undefined') return;
+    if (!activeSession && !document.hidden) {
+      triggerAutoPause('window-blur');
+    }
+  };
+  const winFocusHandler = () => {
+    if (typeof document === 'undefined') return;
+    if (!activeSession && !document.hidden && systemPaused) {
+      triggerAutoResume();
+    }
+  };
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', docVisibilityHandler);
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('blur', winBlurHandler);
+    window.addEventListener('focus', winFocusHandler);
   }
 
   async function onSessionStart(xrSession, isAR = false) {
@@ -217,6 +239,10 @@ export function createSharedXRExperience(THREE, {
     dispose() {
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', docVisibilityHandler);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('blur', winBlurHandler);
+        window.removeEventListener('focus', winFocusHandler);
       }
       if (activeSession && visibilityHandler) {
         try { activeSession.removeEventListener('visibilitychange', visibilityHandler); } catch {}

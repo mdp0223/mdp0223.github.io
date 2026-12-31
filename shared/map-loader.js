@@ -1035,6 +1035,9 @@ export function mountSharedMapHud(options = {}) {
   if (typeof document === 'undefined') return null;
   if (document.getElementById('vr-shared-map-hud')) return null;
 
+  const sp = new URLSearchParams(window.location.search || '');
+  const isDebug = sp.get('debug') === '1' || sp.get('dev') === '1' || options.debug === true;
+
   const wrap = document.createElement('div');
   wrap.id = 'vr-shared-map-hud';
   wrap.style.cssText = [
@@ -1074,7 +1077,11 @@ export function mountSharedMapHud(options = {}) {
   btnDefault.textContent = '✕ Mapa defecto';
   btnDefault.style.cssText = 'background:rgba(239,68,68,0.2);color:#fecaca;border:1px solid #f87171;border-radius:8px;padding:4px 8px;cursor:pointer;font-weight:700;';
 
-  pill.append(titleEl, btnCal, btnCopy, btnDefault);
+  if (isDebug) {
+    pill.append(titleEl, btnCal, btnCopy, btnDefault);
+  } else {
+    pill.append(titleEl, btnDefault);
+  }
 
   const calBox = document.createElement('div');
   calBox.hidden = true;
@@ -1134,9 +1141,14 @@ export function mountSharedMapHud(options = {}) {
     wrap.hidden = false;
     wrap.style.display = 'flex';
     titleEl.textContent = `🗺️ ${st.entry.name}`;
-    for (const s of sliders) {
-      s.input.value = String(st.cal[s.key] ?? 0);
-      s.val.textContent = Number(st.cal[s.key] ?? 0).toFixed(s.key === 'rotationY' ? 0 : 2);
+    if (isDebug) {
+      for (const s of sliders) {
+        s.input.value = String(st.cal[s.key] ?? 0);
+        s.val.textContent = Number(st.cal[s.key] ?? 0).toFixed(s.key === 'rotationY' ? 0 : 2);
+      }
+    } else {
+      calBox.hidden = true;
+      calBox.style.display = 'none';
     }
   };
 
