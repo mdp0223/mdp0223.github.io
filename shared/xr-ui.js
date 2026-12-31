@@ -67,14 +67,32 @@ export function createSpatialPanel(THREE, {
     transparent: true,
     depthTest: !alwaysOnTop,
     depthWrite: !alwaysOnTop,
+    fog: false,
     side: THREE.DoubleSide
   });
 
   const group = new THREE.Group();
   group.name = `XRSpatialPanel_${title || 'panel'}`;
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.renderOrder = alwaysOnTop ? 999 : 910;
+  mesh.renderOrder = alwaysOnTop ? 1010 : 910;
   group.add(mesh);
+
+  // Lightweight 3D cursor dot (eliminates 90 Hz 1200x820 CanvasTexture + mipmap stalls on Quest 3!)
+  const cursorGeo = new THREE.CircleGeometry(0.011, 14);
+  const cursorMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.95,
+    depthTest: false,
+    depthWrite: false,
+    fog: false,
+    side: THREE.DoubleSide
+  });
+  const cursorMesh = new THREE.Mesh(cursorGeo, cursorMat);
+  cursorMesh.renderOrder = alwaysOnTop ? 1012 : 912;
+  cursorMesh.visible = false;
+  mesh.add(cursorMesh);
+
   if (scene) scene.add(group);
 
   const widgets = [];
@@ -106,8 +124,10 @@ export function createSpatialPanel(THREE, {
   const tmpCamPos = new THREE.Vector3();
   const tmpCamQuat = new THREE.Quaternion();
   const tmpFwd = new THREE.Vector3();
+  const tmpCurDir = new THREE.Vector3();
   const targetPos = new THREE.Vector3();
   const panelPlane = new THREE.Plane();
+  let isFollowing = false;
   const planeNormal = new THREE.Vector3();
   const planeCoplanar = new THREE.Vector3();
   const rayHit = new THREE.Vector3();
@@ -210,8 +230,7 @@ export function createSpatialPanel(THREE, {
       const hov = w.id === hoveredId ? '1' : '0';
       return `${w.id}:${w.label || ''}:${w.value ?? ''}:${w.valueLabel || ''}:${w.active ? 1 : 0}:${w.text || ''}:${hov}`;
     }).join('|');
-    const cSig = cursorUV ? `${cursorUV.x.toFixed(2)},${cursorUV.y.toFixed(2)}` : 'none';
-    return `${title}|${subtitle}|${wSig}|${cSig}`;
+    return `${title}|${subtitle}|${wSig}`;
   }
 
   function draw(force = false) {
@@ -385,18 +404,6 @@ export function createSpatialPanel(THREE, {
       }
     }
 
-    if (cursorUV) {
-      const cx = cursorUV.x * pxWidth;
-      const cy = (1 - cursorUV.y) * pxHeight;
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.9)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-    }
-
     texture.needsUpdate = true;
     return true;
   }
@@ -470,26 +477,54 @@ export function createSpatialPanel(THREE, {
   function updatePlacement(dt, camera) {
     if (!camera || !isVisible) return;
     if (mode === 'lazyFollow') {
-      camera.getWorldPosition(tmpCamPos);
-      camera.getWorldQuaternion(tmpCamQuat);
+      const poseCam = (renderer?.xr?.isPresenting && typeof renderer.xr.getCamera === 'function')
+        ? renderer.xr.getCamera()
+        : camera;
+      poseCam.getWorldPosition(tmpCamPos);
+      poseCam.getWorldQuaternion(tmpCamQuat);
       tmpFwd.set(0, 0, -1).applyQuaternion(tmpCamQuat);
       tmpFwd.y = 0;
       if (tmpFwd.lengthSq() < 1e-4) tmpFwd.set(0, 0, -1);
       else tmpFwd.normalize();
 
-      const curDir = new THREE.Vector3().subVectors(group.position, tmpCamPos);
-      curDir.y = 0;
-      const curDist = curDir.length();
-      if (curDist < 0.05) {
-        snapInFrontOf(camera, distance);
+      tmpCurDir.subVectors(group.position, tmpCamPos);
+      tmpCurDir.y = 0;
+      const curDist = tmpCurDir.length();
+      if (curDist < 0.08) {
+        isFollowing = false;
+        snapInFrontOf(poseCam, distance);
         return;
       }
-      curDir.divideScalar(curDist);
-      const angleDeg = (Math.acos(Math.min(1, Math.max(-1, curDir.dot(tmpFwd)))) * 180) / Math.PI;
-      if (angleDeg > followDeadzoneDeg || Math.abs(curDist - distance) > 0.35 || Math.abs(group.position.y - (tmpCamPos.y + yOffset)) > 0.25) {
-        targetPos.copy(tmpCamPos).addScaledVector(tmpFwd, distance);
-        targetPos.y = tmpCamPos.y + yOffset;
-        group.position.lerp(targetPos, Math.min(1, dt * followSpeed));
+      tmpCurDir.divideScalar(curDist);
+      const angleDeg = (Math.acos(Math.min(1, Math.max(-1, tmpCurDir.dot(tmpFwd)))) * 180) / Math.PI;
+      const dyAbs = Math.abs(group.position.y - (tmpCamPos.y + yOffset));
+      const dDistAbs = Math.abs(curDist - distance);
+
+      // Hysteresis prevents boundary jitter
+      const startDeg = Math.max(followDeadzoneDeg + 6, 32);
+      if (!isFollowing && (angleDeg > startDeg || dDistAbs > 0.45 || dyAbs > 0.30)) {
+        isFollowing = true;
+      } else if (isFollowing && angleDeg < 6 && dDistAbs < 0.08 && dyAbs < 0.06) {
+        isFollowing = false;
+      }
+
+      if (isFollowing) {
+        // Arc around camera horizontally (NEVER straight-line lerp through near-plane!)
+        const curYaw = Math.atan2(tmpCurDir.x, tmpCurDir.z);
+        const tgtYaw = Math.atan2(tmpFwd.x, tmpFwd.z);
+        let dYaw = tgtYaw - curYaw;
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+        const alpha = Math.min(1, dt * followSpeed);
+        const nextYaw = curYaw + dYaw * alpha;
+        const minSafeDist = Math.max(0.45, distance * 0.82);
+        const nextDist = Math.max(minSafeDist, curDist + (distance - curDist) * alpha);
+        const nextY = group.position.y + (tmpCamPos.y + yOffset - group.position.y) * alpha;
+        group.position.set(
+          tmpCamPos.x + Math.sin(nextYaw) * nextDist,
+          nextY,
+          tmpCamPos.z + Math.cos(nextYaw) * nextDist
+        );
       }
       group.lookAt(tmpCamPos.x, group.position.y, tmpCamPos.z);
     }
@@ -637,6 +672,12 @@ export function createSpatialPanel(THREE, {
     }
     hoveredId = nextHover;
     cursorUV = nextUV;
+    if (nextUV) {
+      cursorMesh.position.set((nextUV.x - 0.5) * width, (nextUV.y - 0.5) * height, 0.004);
+      cursorMesh.visible = true;
+    } else {
+      cursorMesh.visible = false;
+    }
     pressZOffset = targetPressZ;
 
     draw();
@@ -701,6 +742,8 @@ export function createSpatialPanel(THREE, {
     tryAttachQuadLayer,
     dispose() {
       if (group.parent) group.parent.remove(group);
+      cursorGeo.dispose();
+      cursorMat.dispose();
       geo.dispose();
       mat.dispose();
       texture.dispose();
@@ -822,17 +865,24 @@ export function createWristHud(THREE, {
   };
 }
 
-export function createToastNotifier(THREE, { scene, camera, renderer = null } = {}) {
+export function createToastNotifier(THREE, {
+  scene,
+  camera,
+  renderer = null,
+  distance = 1.25,
+  yOffset = -0.24,
+  scale = 1.0
+} = {}) {
   const panel = createSpatialPanel(THREE, {
-    width: 0.62,
-    height: 0.13,
+    width: 0.62 * scale,
+    height: 0.13 * scale,
     pxWidth: 860,
     pxHeight: 176,
     title: '',
     mode: 'lazyFollow',
-    distance: 1.25,
-    yOffset: -0.24,
-    followDeadzoneDeg: 16,
+    distance,
+    yOffset,
+    followDeadzoneDeg: 18,
     followSpeed: 8,
     interactive: false,
     alwaysOnTop: true,
@@ -1226,29 +1276,50 @@ export function createUniversalVRMenu(THREE, {
   onRestart = null,
   onMapChange = null,
   onExitToHub = null,
-  extraActions = []
+  extraActions = [],
+  controlsHint = [],
+  allowSecondaryMenuButtons = false,
+  distance = 1.18,
+  scale = 1.0
 } = {}) {
   let activeTab = 'game';
   let isOpen = false;
   let mapsList = [];
   let mapsLoaded = false;
+  const hintLines = Array.isArray(controlsHint) ? controlsHint : (controlsHint ? [String(controlsHint)] : []);
 
   const panel = createSpatialPanel(THREE, {
-    width: 0.82,
-    height: 0.56,
+    width: 0.82 * scale,
+    height: 0.56 * scale,
     pxWidth: 1200,
     pxHeight: 820,
     title: `🥽 ${gameTitle}`,
     subtitle: 'Menú Universal XR · Pellizcá, apuntá o tocá directo con el dedo',
     mode: 'lazyFollow',
-    distance: 1.18,
+    distance,
     yOffset: -0.02,
-    followDeadzoneDeg: 26,
+    followDeadzoneDeg: 28,
     alwaysOnTop: true,
     renderer,
     scene
   });
   panel.hide();
+
+  // Lightweight controller pointer laser beams shown ONLY while the menu is open
+  const rayMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78, depthTest: false, depthWrite: false, fog: false });
+  const menuRays = [0, 1].map(() => {
+    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1.8)]);
+    const l = new THREE.Line(g, rayMat);
+    l.renderOrder = 1008;
+    l.frustumCulled = false;
+    l.visible = false;
+    if (scene) scene.add(l);
+    return l;
+  });
+  const tmpRayO = new THREE.Vector3();
+  const tmpRayQ = new THREE.Quaternion();
+  const tmpRayD = new THREE.Vector3();
+  const tmpRayEnd = new THREE.Vector3();
 
   async function ensureManifestLoaded() {
     if (mapsLoaded) return;
@@ -1286,13 +1357,15 @@ export function createUniversalVRMenu(THREE, {
     const prefs = getXRPrefs();
     panel.clearWidgets();
 
+    const baseTabs = [
+      { id: 'game', label: '🎮 Juego' },
+      { id: 'comfort', label: '🧭 Confort' },
+      { id: 'audio', label: '🔊 Audio 3D' },
+      { id: 'maps', label: '🗺️ Mapas' }
+    ];
+    if (hintLines.length > 0) baseTabs.push({ id: 'controls', label: '📖 Controles' });
     panel.addTabs({
-      tabs: [
-        { id: 'game', label: '🎮 Juego' },
-        { id: 'comfort', label: '🧭 Confort' },
-        { id: 'audio', label: '🔊 Audio 3D' },
-        { id: 'maps', label: '🗺️ Mapas' }
-      ],
+      tabs: baseTabs,
       activeId: activeTab,
       onSelect: (t) => {
         activeTab = t;
@@ -1307,8 +1380,8 @@ export function createUniversalVRMenu(THREE, {
         ...(typeof onRestart === 'function' ? [{ id: 'restart', label: '🔄 Reiniciar', onClick: () => { close(); onRestart(); } }] : []),
         ...extraActions.map((a, idx) => ({
           id: a.id || `extra_${idx}`,
-          label: a.label,
-          tone: a.tone || 'default',
+          label: typeof a.label === 'function' ? a.label() : a.label,
+          tone: typeof a.tone === 'function' ? a.tone() : (a.tone || 'default'),
           onClick: () => {
             a.onClick?.();
             if (a.closeAfter !== false) close();
@@ -1318,13 +1391,51 @@ export function createUniversalVRMenu(THREE, {
         ...(onboarding && onboarding.stepCount > 0 ? [{ id: 'replay_ftue', label: '🎓 Repetir guía', onClick: () => { close(); onboarding.reset(); onboarding.start(true); } }] : []),
         { id: 'hub', label: '🏠 Volver al Hub', tone: 'danger', onClick: () => exitToHub() }
       ];
-      panel.addButtonGrid(actions, 2, 64, 14);
+      panel.addButtonGrid(actions, 2, 60, 12);
+      if (hintLines.length > 0) {
+        panel.addText({
+          id: 'ctrl_hdr',
+          text: '📖 Controles y cómo jugar:',
+          color: '#38bdf8',
+          fontSize: 22,
+          align: 'left',
+          height: 30
+        });
+        for (let i = 0; i < Math.min(5, hintLines.length); i++) {
+          panel.addText({
+            id: `ctrl_${i}`,
+            text: hintLines[i],
+            color: '#e2e8f0',
+            fontSize: 19,
+            align: 'left',
+            height: 30,
+            wrap: true
+          });
+        }
+      } else {
+        panel.addText({
+          text: '🖐️ Manos: Pellizco = Elegir/Disparar · Puño = Agarrar · Índice = Tocar UI · Palma izq. / Y = Menú',
+          color: '#94a3b8',
+          fontSize: 19,
+          align: 'center',
+          height: 44
+        });
+      }
+    } else if (activeTab === 'controls') {
+      panel.addText({ id: 'ch_title', text: `📖 Guía rápida · ${gameTitle}`, color: '#38bdf8', fontSize: 26, align: 'center', height: 42 });
+      for (let i = 0; i < hintLines.length; i++) {
+        panel.addText({ id: `ch_${i}`, text: hintLines[i], color: '#f1f5f9', fontSize: 22, align: 'left', height: 48, wrap: true });
+      }
       panel.addText({
-        text: '🖐️ Manos: Pellizco = Elegir/Disparar · Puño = Agarrar · Índice = Tocar UI · Palma izq. = Menú',
-        color: '#94a3b8',
-        fontSize: 19,
+        id: 'ch_menu',
+        text: allowSecondaryMenuButtons
+          ? '⏸️ Pausa: Botón Y / X / B, palma izq. mirando hacia vos o botón Meta'
+          : '⏸️ Pausa: Botón Y (izq.), palma izq. mirando hacia vos o botón Meta',
+        color: '#facc15',
+        fontSize: 20,
         align: 'center',
-        height: 44
+        height: 44,
+        wrap: true
       });
     } else if (activeTab === 'comfort') {
       panel.addButtonGrid([
@@ -1364,6 +1475,16 @@ export function createUniversalVRMenu(THREE, {
           label: 'Oclusión MR',
           value: prefs.mrOcclusion,
           onChange: (v) => { setXRPrefs({ mrOcclusion: v }); rebuild(); }
+        },
+        {
+          kind: 'cycle',
+          id: 'handedness',
+          label: 'Mano dominante',
+          valueLabel: prefs.handedness === 'left' ? 'Izquierda' : 'Derecha',
+          onNext: () => {
+            setXRPrefs({ handedness: prefs.handedness === 'left' ? 'right' : 'left' });
+            rebuild();
+          }
         }
       ], 2, 62, 14);
       panel.addSlider({
@@ -1485,6 +1606,7 @@ export function createUniversalVRMenu(THREE, {
     if (!isOpen) return;
     isOpen = false;
     panel.hide();
+    for (const r of menuRays) r.visible = false;
     audio?.playUi?.('close');
     onResume?.();
   }
@@ -1494,27 +1616,68 @@ export function createUniversalVRMenu(THREE, {
     else open();
   }
 
+  const isBtnActive = (gp, idx) => {
+    const b = gp?.buttons?.[idx];
+    return Boolean(b?.pressed || (b?.value ?? 0) > 0.5);
+  };
+
   let menuBtnLatch = false;
   function update(dt, ctx = {}) {
-    // Check left Y / Menu button (buttons[4] or [5]) if controller is active
     const sess = ctx.xrSession || renderer?.xr?.getSession?.();
-    if (sess?.inputSources) {
-      let menuPressed = false;
-      for (const src of sess.inputSources) {
-        if (src.hand || !src.gamepad) continue;
-        if (src.handedness === 'left' && src.gamepad.buttons?.[5]?.pressed) {
-          menuPressed = true;
-        }
+    let menuPressed = false;
+    const sources = sess?.inputSources ? Array.from(sess.inputSources) : [];
+    for (const src of sources) {
+      if (src.hand || !src.gamepad) continue;
+      const gp = src.gamepad;
+      if (src.handedness === 'left' && isBtnActive(gp, 5)) menuPressed = true;
+      if (isBtnActive(gp, 6) || isBtnActive(gp, 7)) menuPressed = true;
+      if (allowSecondaryMenuButtons) {
+        if (src.handedness === 'left' && isBtnActive(gp, 4)) menuPressed = true;
+        if (src.handedness === 'right' && isBtnActive(gp, 5)) menuPressed = true;
       }
-      if (menuPressed && !menuBtnLatch) {
-        menuBtnLatch = true;
-        toggle();
-      } else if (!menuPressed) {
-        menuBtnLatch = false;
+    }
+    if (!menuPressed && Array.isArray(ctx.controllers)) {
+      for (const c of ctx.controllers) {
+        const gp = c?.userData?.inputSource?.gamepad || c?.userData?.gamepad;
+        if (!gp) continue;
+        const h = c.userData?.handedness;
+        if (h === 'left' && isBtnActive(gp, 5)) menuPressed = true;
+        if (allowSecondaryMenuButtons && ((h === 'left' && isBtnActive(gp, 4)) || (h === 'right' && isBtnActive(gp, 5)))) menuPressed = true;
+      }
+    }
+    if (menuPressed && !menuBtnLatch) {
+      menuBtnLatch = true;
+      toggle();
+    } else if (!menuPressed) {
+      menuBtnLatch = false;
+    }
+
+    if (!isOpen) {
+      for (const r of menuRays) r.visible = false;
+      return { open: false, hit: false };
+    }
+
+    // Update visible laser rays for Touch controllers while menu is open
+    const ctrls = Array.isArray(ctx.controllers) ? ctx.controllers : [];
+    for (let i = 0; i < menuRays.length; i++) {
+      const c = ctrls[i];
+      const r = menuRays[i];
+      const usingHandSide = c?.userData?.handedness ? hands?.isUsingHands?.(c.userData.handedness) : false;
+      if (c && renderer?.xr?.isPresenting && !usingHandSide) {
+        c.getWorldPosition(tmpRayO);
+        c.getWorldQuaternion(tmpRayQ);
+        tmpRayD.set(0, 0, -1).applyQuaternion(tmpRayQ).normalize();
+        tmpRayEnd.copy(tmpRayO).addScaledVector(tmpRayD, 2.2);
+        const posAttr = r.geometry.attributes.position;
+        posAttr.setXYZ(0, tmpRayO.x, tmpRayO.y, tmpRayO.z);
+        posAttr.setXYZ(1, tmpRayEnd.x, tmpRayEnd.y, tmpRayEnd.z);
+        posAttr.needsUpdate = true;
+        r.visible = true;
+      } else {
+        r.visible = false;
       }
     }
 
-    if (!isOpen) return { open: false, hit: false };
     const res = panel.interact(dt, { ...ctx, camera, hands, audio, xrSession: sess });
     return { open: true, hit: res.hit };
   }
@@ -1527,6 +1690,13 @@ export function createUniversalVRMenu(THREE, {
     toggle,
     rebuild,
     update,
-    dispose: () => panel.dispose()
+    dispose: () => {
+      for (const r of menuRays) {
+        if (r.parent) r.parent.remove(r);
+        r.geometry.dispose();
+      }
+      rayMat.dispose();
+      panel.dispose();
+    }
   };
 }

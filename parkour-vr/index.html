@@ -51,17 +51,23 @@
     .hud-btn { pointer-events: auto; background: rgba(15, 23, 42, 0.9); color: var(--text); border: 1.5px solid rgba(148, 163, 184, 0.35); border-radius: 12px; padding: 8px 12px; font: 800 13px/1 system-ui, sans-serif; cursor: pointer; }
     #banner { position: fixed; left: 50%; top: 72px; transform: translateX(-50%); background: rgba(15, 23, 42, 0.94); border: 2px solid #fb923c; color: #ffedd5; border-radius: 999px; padding: 8px 20px; font-weight: 900; font-size: 15px; z-index: 15; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
     #banner.show { opacity: 1; }
+    #pause-overlay {
+      position: fixed; inset: 0; display: grid; place-items: center;
+      background: rgba(8, 12, 22, 0.78); backdrop-filter: blur(8px); z-index: 26;
+    }
+    #pause-overlay.hidden { display: none; }
     #hit-flash { position: fixed; inset: 0; pointer-events: none; z-index: 18; opacity: 0; background: radial-gradient(circle at center, rgba(244,63,94,0) 42%, rgba(225,29,72,0.78) 100%); transition: opacity 0.14s; }
     #hit-flash.hit { opacity: 1; }
     #hit-flash.good { background: radial-gradient(circle at center, rgba(52,211,153,0) 55%, rgba(52,211,153,0.45) 100%); opacity: 1; }
   </style>
-  <script type="module" crossorigin src="./assets/index-BNfYVT3M.js"></script>
+  <script type="module" crossorigin src="./assets/index-D7qi_6Ue.js"></script>
 </head>
 <body>
   <div id="hit-flash"></div>
   <div id="hud-2d" class="hidden">
     <div class="hud-pill">
       <span>⚡ <strong id="st-score">0</strong></span>
+      <span>🪙 <strong id="st-coins">0</strong></span>
       <span>❤️ <strong id="st-lives">5</strong></span>
       <span>🏃 <strong id="st-speed">0 km/h</strong></span>
       <span>📏 <strong id="st-dist">0 m</strong></span>
@@ -71,9 +77,20 @@
   </div>
   <div id="banner"></div>
 
+  <div id="pause-overlay" class="hidden">
+    <div class="card" style="width:min(360px,92%);text-align:center;">
+      <h2 style="margin:0 0 14px;color:#fde047;">⏸️ Pausa</h2>
+      <div class="actions" style="flex-direction:column;">
+        <button class="btn vr" id="btn-resume-2d" type="button">▶ Reanudar</button>
+        <button class="btn pc" id="btn-restart-2d" type="button">🔄 Reiniciar</button>
+        <button class="btn hub" id="btn-quit-2d" type="button">← Menú</button>
+      </div>
+    </div>
+  </div>
+
   <div id="overlay">
     <div class="card">
-      <h1>🏃‍♂️ PARKOUR TECHOS VR</h1>
+      <h1>🏃‍♂️ PARKOUR TECHOS VR <small style="font-size:13px;color:#94a3b8;font-weight:700;">v0.2.0</small></h1>
       <p class="lead">Corré por terrazas urbanas PBR <b>braceando de verdad</b>: saltá entre edificios, apoyá la mano para hacer <b>vault</b> sobre barandas, agachate para deslizarte bajo caños y agarrate de las cornisas si quedás corto.</p>
       <div class="grid-opts">
         <div class="opt-box">
@@ -109,8 +126,8 @@
         <button class="btn hub" id="btn-hub" type="button">← Hub</button>
       </div>
       <p class="lead" style="margin:12px 0 0;font-size:13px;">
-        <b>Quest 3:</b> <b>Braceá alternando ambos brazos</b> para correr · <b>Saltá o A/X</b> para cruzar huecos · <b>Tocá barandas amarillas</b> para hacer vault · <b>Agachate</b> bajo caños · <b>Agarrá la cornisa</b> si caés corto.<br>
-        <b>PC:</b> <b>W</b> bracear/correr · <b>A/D</b> esquivar lateral · <b>Espacio</b> saltar/vault · <b>S</b> deslizar · <b>E</b> agarrar cornisa.
+        <b>Quest 3:</b> <b>Braceo o Stick Izq.</b> correr/esquivar · <b>A/X o pellizco der.</b> saltar (doble salto) · <b>B, Stick der. abajo o pellizco izq.</b> deslizar · <b>Gatillo/Shift</b> dash · <b>Grip</b> vault/cornisa · <b>Manos:</b> pellizco medio izq. planea.<br>
+        <b>PC:</b> <b>W</b> correr · <b>A/D</b> lateral · <b>Espacio</b> doble salto · <b>S/C</b> deslizar · <b>Shift</b> dash · <b>E</b> vault/cornisa · <b>Esc/P</b> pausa.
       </p>
     </div>
   </div>

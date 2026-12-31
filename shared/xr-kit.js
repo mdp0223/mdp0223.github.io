@@ -31,6 +31,13 @@ export function createSharedXRExperience(THREE, {
   onboardingVersion = 1,
   autoStartOnboarding = true,
   extraMenuActions = [],
+  controlsHint = [],
+  allowSecondaryMenuButtons = false,
+  menuDistance = 1.18,
+  menuScale = 1.0,
+  toastDistance = 1.25,
+  toastYOffset = -0.24,
+  toastScale = 1.0,
   onMenuOpen = null,
   onMenuClose = null,
   onAutoPause = null,
@@ -78,7 +85,14 @@ export function createSharedXRExperience(THREE, {
     floorY
   });
 
-  const toast = createToastNotifier(THREE, { scene, camera, renderer });
+  const toast = createToastNotifier(THREE, {
+    scene,
+    camera,
+    renderer,
+    distance: toastDistance,
+    yOffset: toastYOffset,
+    scale: toastScale
+  });
 
   const onboarding = createOnboardingFlow(THREE, {
     scene,
@@ -105,6 +119,10 @@ export function createSharedXRExperience(THREE, {
     mapLoader,
     onboarding,
     extraActions: extraMenuActions,
+    controlsHint,
+    allowSecondaryMenuButtons,
+    distance: menuDistance,
+    scale: menuScale,
     onOpen: () => onMenuOpen?.(),
     onResume: () => onMenuClose?.(),
     onRestart,

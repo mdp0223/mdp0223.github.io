@@ -198,9 +198,13 @@ export function createHandTrackingSystem(THREE, renderer, scene, {
     const lineMat = new THREE.LineBasicMaterial({
       color: palette.accent,
       transparent: true,
-      opacity: 0.52
+      opacity: 0.62,
+      depthTest: false,
+      depthWrite: false,
+      fog: false
     });
     const aimLine = new THREE.Line(lineGeo, lineMat);
+    aimLine.renderOrder = 1005;
     aimLine.frustumCulled = false;
     aimLine.visible = false;
     handsGroup.add(aimLine);

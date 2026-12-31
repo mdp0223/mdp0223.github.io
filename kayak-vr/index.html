@@ -52,11 +52,16 @@
     .hud-btn { pointer-events: auto; background: rgba(15, 23, 42, 0.9); color: var(--text); border: 1.5px solid rgba(148, 163, 184, 0.35); border-radius: 12px; padding: 8px 12px; font: 800 13px/1 system-ui, sans-serif; cursor: pointer; }
     #banner { position: fixed; left: 50%; top: 72px; transform: translateX(-50%); background: rgba(7, 24, 38, 0.94); border: 2px solid #38bdf8; color: #e0f2fe; border-radius: 999px; padding: 8px 20px; font-weight: 900; font-size: 15px; z-index: 15; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
     #banner.show { opacity: 1; }
+    #pause-overlay {
+      position: fixed; inset: 0; display: grid; place-items: center;
+      background: rgba(4, 14, 24, 0.78); backdrop-filter: blur(8px); z-index: 26;
+    }
+    #pause-overlay.hidden { display: none; }
     #hit-flash { position: fixed; inset: 0; pointer-events: none; z-index: 18; opacity: 0; background: radial-gradient(circle at center, rgba(244,63,94,0) 42%, rgba(225,29,72,0.78) 100%); transition: opacity 0.14s; }
     #hit-flash.hit { opacity: 1; }
     #hit-flash.good { background: radial-gradient(circle at center, rgba(52,211,153,0) 55%, rgba(52,211,153,0.45) 100%); opacity: 1; }
   </style>
-  <script type="module" crossorigin src="./assets/index-BGi9V59H.js"></script>
+  <script type="module" crossorigin src="./assets/index-ChTr72_K.js"></script>
 </head>
 <body>
   <div id="hit-flash"></div>
@@ -73,9 +78,20 @@
   </div>
   <div id="banner"></div>
 
+  <div id="pause-overlay" class="hidden">
+    <div class="card" style="width:min(360px,92%);text-align:center;">
+      <h2 style="margin:0 0 14px;color:#38bdf8;">⏸️ Pausa</h2>
+      <div class="actions" style="flex-direction:column;">
+        <button class="btn vr" id="btn-resume-2d" type="button">▶ Reanudar</button>
+        <button class="btn pc" id="btn-restart-2d" type="button">🔄 Reiniciar</button>
+        <button class="btn hub" id="btn-quit-2d" type="button">← Menú</button>
+      </div>
+    </div>
+  </div>
+
   <div id="overlay">
     <div class="card">
-      <h1>🚣 KAYAK RÁPIDOS VR</h1>
+      <h1>🚣 KAYAK RÁPIDOS VR <small style="font-size:13px;color:#94a3b8;font-weight:700;">v0.2.0</small></h1>
       <p class="lead">Cardio de espalda, hombros y rotación de core (de pie o sentado). Remá con ambas manos en un cañón alpino PBR, atravesá compuertas de slalom, tocá aros dorados y esquivá rocas en los rápidos.</p>
       <div class="grid-opts">
         <div class="opt-box">
@@ -95,6 +111,13 @@
           </select>
         </div>
         <div class="opt-box">
+          <label for="sel-current">Corriente</label>
+          <select id="sel-current">
+            <option value="normal" selected>🌊 Con corriente (Río vivo)</option>
+            <option value="calm">🧘 Sin corriente (Travesía calma)</option>
+          </select>
+        </div>
+        <div class="opt-box">
           <label for="sel-lives">Vidas</label>
           <select id="sel-lives">
             <option value="3">❤️ 3 vidas (Desafío)</option>
@@ -111,8 +134,8 @@
         <button class="btn hub" id="btn-hub" type="button">← Hub</button>
       </div>
       <p class="lead" style="margin:12px 0 0;font-size:13px;">
-        <b>Quest 3:</b> Sostené el remo doble con ambas manos (mandos o hand-tracking). <b>Sumergí la pala izquierda y tirá atrás</b> para girar a la derecha; pala derecha gira a la izquierda; alterná para acelerar.<br>
-        <b>PC:</b> <b>A</b> remada izq (dobla der) · <b>D</b> remada der (dobla izq) · <b>W</b> turbo alternado · <b>S</b> frenar.
+        <b>Quest 3:</b> Sostené el remo doble con ambas manos. <b>Sumergí y tirá atrás</b> para avanzar y girar; <b>dejá la pala sumergida quieta</b> para frenar y virar hacia ese lado (efecto timón). · <b>Y / X / B / Palma izq.</b> Menú.<br>
+        <b>PC:</b> <b>A/D</b> remada izq/der · <b>Q/E</b> apoyar pala izq/der (frena y gira) · <b>W</b> turbo · <b>S</b> frenar · <b>Esc/P</b> pausa.
       </p>
     </div>
   </div>

@@ -51,11 +51,16 @@
     .hud-btn { pointer-events: auto; background: rgba(15, 23, 42, 0.9); color: var(--text); border: 1.5px solid rgba(148, 163, 184, 0.35); border-radius: 12px; padding: 8px 12px; font: 800 13px/1 system-ui, sans-serif; cursor: pointer; }
     #banner { position: fixed; left: 50%; top: 72px; transform: translateX(-50%); background: rgba(12, 16, 30, 0.94); border: 2px solid #38bdf8; color: #e0f2fe; border-radius: 999px; padding: 8px 20px; font-weight: 900; font-size: 15px; z-index: 15; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
     #banner.show { opacity: 1; }
+    #pause-overlay {
+      position: fixed; inset: 0; display: grid; place-items: center;
+      background: rgba(10, 12, 24, 0.78); backdrop-filter: blur(8px); z-index: 26;
+    }
+    #pause-overlay.hidden { display: none; }
     #hit-flash { position: fixed; inset: 0; pointer-events: none; z-index: 18; opacity: 0; background: radial-gradient(circle at center, rgba(244,63,94,0) 42%, rgba(225,29,72,0.78) 100%); transition: opacity 0.14s; }
     #hit-flash.hit { opacity: 1; }
     #hit-flash.good { background: radial-gradient(circle at center, rgba(52,211,153,0) 55%, rgba(52,211,153,0.45) 100%); opacity: 1; }
   </style>
-  <script type="module" crossorigin src="./assets/index-D7bcouE0.js"></script>
+  <script type="module" crossorigin src="./assets/index-jGCiNuEo.js"></script>
 </head>
 <body>
   <div id="hit-flash"></div>
@@ -71,9 +76,20 @@
   </div>
   <div id="banner"></div>
 
+  <div id="pause-overlay" class="hidden">
+    <div class="card" style="width:min(360px,92%);text-align:center;">
+      <h2 style="margin:0 0 14px;color:#38bdf8;">⏸️ Pausa</h2>
+      <div class="actions" style="flex-direction:column;">
+        <button class="btn vr" id="btn-resume-2d" type="button">▶ Reanudar</button>
+        <button class="btn pc" id="btn-restart-2d" type="button">🔄 Reiniciar</button>
+        <button class="btn hub" id="btn-quit-2d" type="button">← Menú</button>
+      </div>
+    </div>
+  </div>
+
   <div id="overlay">
     <div class="card">
-      <h1>🐒 GANCHO CAÑÓN VR</h1>
+      <h1>🐒 GANCHO CAÑÓN VR <small style="font-size:13px;color:#94a3b8;font-weight:700;">v0.2.0</small></h1>
       <p class="lead">Vuelo y tracción aérea con <b>doble gancho</b> entre acantilados PBR y puentes de acero. Apuntá a los anclajes luminosos, dispará el cable y <b>tirá con tus brazos</b> para balancearte y atravesar aros a toda velocidad.</p>
       <div class="grid-opts">
         <div class="opt-box">
@@ -108,8 +124,8 @@
         <button class="btn hub" id="btn-hub" type="button">← Hub</button>
       </div>
       <p class="lead" style="margin:12px 0 0;font-size:13px;">
-        <b>Quest 3:</b> Mantené <b>Gatillo o Pellizco</b> para engancharte al anclaje iluminado y <b>tirá el brazo hacia vos</b> para lanzarte hacia adelante y arriba.<br>
-        <b>PC:</b> Mantené <b>Click</b> para engancharte al próximo anclaje · <b>Espacio</b> para tirón turbo · <b>A/D</b> dirigir en el aire.
+        <b>Quest 3:</b> Apuntá con cada mano (cian izq. / dorado der.) · <b>Gatillo o Pellizco</b> enganchar · <b>Tirá el brazo hacia vos</b> para balancearte · <b>Grip</b> cabrestante turbo · <b>Y/X/B/Palma izq.</b> Menú.<br>
+        <b>PC:</b> Mantené <b>Click</b> para engancharte · <b>Espacio</b> tirón turbo · <b>A/D</b> dirigir en el aire · <b>Esc/P</b> pausa.
       </p>
     </div>
   </div>

@@ -56,7 +56,7 @@
     #hit-flash { position: fixed; inset: 0; pointer-events: none; z-index: 18; opacity: 0; background: radial-gradient(circle at center, rgba(244,63,94,0) 42%, rgba(225,29,72,0.75) 100%); transition: opacity 0.14s; }
     #hit-flash.hit { opacity: 1; }
   </style>
-  <script type="module" crossorigin src="./assets/index-1vESM7wW.js"></script>
+  <script type="module" crossorigin src="./assets/index-DrbAKYpU.js"></script>
 </head>
 <body>
   <div id="hit-flash"></div>
@@ -74,7 +74,7 @@
 
   <div id="overlay">
     <div class="card">
-      <h1>🎾 FRONTÓN MR · Reflejos &amp; Cardio</h1>
+      <h1>🎾 FRONTÓN MR · Reflejos &amp; Cardio <small style="font-size:13px;color:#94a3b8;font-weight:700;">v0.4.0</small></h1>
       <p class="lead">Devolvé la pelota energética contra la pared real de tu living (Realidad Mixta) o en una cancha futurista VR. Movete de lado a lado, golpeá dianas luminosas y activá Power Smash con gatillo.</p>
       <div class="grid-opts">
         <div class="opt-box">
@@ -97,6 +97,13 @@
           </select>
         </div>
         <div class="opt-box">
+          <label for="sel-hand">Mano de raqueta</label>
+          <select id="sel-hand">
+            <option value="right" selected>🖐️ Mano derecha (Diestro)</option>
+            <option value="left">🖐️ Mano izquierda (Zurdo)</option>
+          </select>
+        </div>
+        <div class="opt-box">
           <label for="sel-lives">Vidas</label>
           <select id="sel-lives">
             <option value="3">❤️ 3 vidas (Desafío)</option>
@@ -114,8 +121,8 @@
         <button class="btn hub" id="btn-hub" type="button">← Hub</button>
       </div>
       <p class="lead" style="margin:12px 0 0;font-size:13px;">
-        <b>Quest 3:</b> Manos libres (palma luminosa) o Mandos (raqueta PBR + <b>Gatillo = Power Smash</b> + háptica). Desde el Menú podés acercar/alejar la pared al centímetro.<br>
-        <b>PC:</b> Mové el mouse para devolver · <b>Click</b> para Power Smash / sacar.
+        <b>Quest 3:</b> <b>Stick izq.</b> moverse en cancha · <b>Gatillo / Puño</b> Power Smash · <b>A / X / Grip libre</b> cambiar mano de raqueta · <b>Y / Palma izq.</b> Menú.<br>
+        <b>PC:</b> Mové el mouse para devolver · <b>Click</b> Power Smash · <b>Esc/P</b> pausa.
       </p>
     </div>
   </div>
